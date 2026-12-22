@@ -84,7 +84,6 @@ test('leggere le foto: dati completi e risposte non sempre nella stessa posizion
   const autori = {}; for (const f of T.FOTO.filter(f => f.credito.includes('Skitterphoto'))) { const a = f.credito.split(',')[0]; autori[a] = (autori[a] || 0) + 1; }
   assert.ok(Object.keys(autori).length >= 15, 'troppo pochi autori di oggi');
   assert.equal(new Set(T.FOTO.map(f => f.id)).size, 60); assert(!T.FOTO.some(f => T.USCITE.some(u => u.id === f.id) || T.LEZIONI.some(l => l.id === f.id)));
-  const g = T.FOTO.flatMap(f => f.es).filter(e => e.tipo === 'confronto').map(e => e.giusta); assert(g.includes(0) && g.includes(1));
 });
 test('la composizione pesa più di ogni altra voce', () => {
   assert.equal(T.CRITERI.reduce((a, c) => a + c[2], 0), 700); assert(T.CRITERI.slice(1).every(c => c[2] < T.CRITERI[0][2]));
@@ -93,4 +92,22 @@ test('ritagli proposti: si accettano solo quelli sensati', () => {
   assert.equal(T.leggiRitaglio({ x: .1, y: 0, w: .8, h: .9 }).join(), '0.1,0,0.8,0.9');
   for (const r of [null, {}, { x: .5, y: 0, w: .8, h: 1 }, { x: 0, y: 0, w: 1, h: 1 }, { x: 0, y: 0, w: .1, h: .1 }, { x: '0', y: 0, w: .8, h: .8 }, { x: -.1, y: 0, w: .8, h: .8 }]) assert.equal(T.leggiRitaglio(r), null);
   assert(T.richiestaSezione(T.SEZIONI[0]).includes('ritaglio')); assert(!/undefined/.test(T.richiesta(T.USCITE[0], true, 10) + T.richiestaSezione(T.SEZIONI[1])));
+});
+
+// Se una regola che non guarda la foto indovina spesso, l'esercizio non insegna niente.
+test('i confronti non si indovinano senza guardare', () => {
+  const c = T.FOTO.map(f => f.es.find(e => e.tipo === 'confronto')), n = c.length;
+  const quota = f => c.filter(f).length / n, area = o => o.r[2] * o.r[3], intera = o => o.r.join() === '0,0,1,1' && !o.filtro;
+  for (const e of c) { assert.equal(e.opz.length, 3, e.testo); assert.equal(new Set(e.opz.map(o => JSON.stringify(o))).size, 3, e.testo); }
+  assert(quota(e => intera(e.opz[e.giusta])) <= .5, 'vince troppo spesso l’originale');
+  assert(quota(e => e.opz.every(o => area(o) <= area(e.opz[e.giusta]))) <= .5, 'vince troppo spesso la più ampia');
+  for (const i of [0, 1, 2]) assert(Math.abs(quota(e => e.giusta === i) - 1 / 3) < .1, `posizione ${i}`);
+});
+test('le domande sulle foto non si indovinano dalla forma', () => {
+  const d = T.FOTO.map(f => f.es.find(e => e.tipo === 'testo')), n = d.length, l = e => e.opz.map(o => o.length);
+  const quota = f => d.filter(f).length / n;
+  for (const e of d) { assert.equal(e.opz.length, 3, e.testo); assert(Math.max(...l(e)) - Math.min(...l(e)) <= 14, e.testo); }
+  assert(quota(e => l(e)[e.giusta] === Math.max(...l(e))) <= .42, 'vince troppo spesso la più lunga');
+  assert(quota(e => l(e)[e.giusta] === Math.min(...l(e))) <= .42, 'vince troppo spesso la più corta');
+  for (const i of [0, 1, 2]) assert(Math.abs(quota(e => e.giusta === i) - 1 / 3) < .1, `posizione ${i}`);
 });
