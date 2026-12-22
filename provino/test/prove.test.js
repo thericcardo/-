@@ -1,8 +1,8 @@
 // node --test provino/test
 const { test } = require('node:test'), assert = require('node:assert'), fs = require('fs'), vm = require('vm'), path = require('path');
 const leggi = f => fs.readFileSync(path.join(__dirname, '../js', f), 'utf8');
-const T = vm.runInNewContext(['fotocamera.js', 'scene.js', 'gesso.js', 'exif.js', 'lezioni.js'].map(leggi).join('\n') +
-  ';({ESERCIZI,INGRESSO,SCENE,scenaDi,errore,risolvi,controlla,leggiExif,LEZIONI})', { Math, Date });
+const T = vm.runInNewContext(['fotocamera.js', 'scene.js', 'gesso.js', 'exif.js', 'lezioni.js', 'incarichi.js'].map(leggi).join('\n') +
+  ';({ESERCIZI,INGRESSO,SCENE,scenaDi,errore,risolvi,controlla,leggiExif,LEZIONI,giroIncarichi,soluzioni,LIVELLI})', { Math, Date });
 
 for (const [k, e] of Object.entries(T.ESERCIZI)) test(`${k} ${e.testo}`, () => {
   if (e.prove) {
@@ -15,6 +15,22 @@ for (const [k, e] of Object.entries(T.ESERCIZI)) test(`${k} ${e.testo}`, () => {
   }
 });
 test('il test d’ingresso usa esercizi pratici esistenti', () => T.INGRESSO.forEach(k => assert(T.ESERCIZI[k].prove)));
+
+for (const liv of [1, 2, 3]) test(`incarichi, livello ${liv}: 60 giri risolvibili`, () => {
+  const testi = new Set();
+  for (let seme = 1; seme <= 60; seme++) {
+    const g = T.giroIncarichi(seme, liv); assert.equal(g.length, 5);
+    for (const e of g) {
+      assert(!T.controlla(e, e.inizio).every(c => c.ok), 'parte già risolto');
+      assert(T.controlla(e, T.risolvi(e)).every(c => c.ok), 'la soluzione mostrata non funziona');
+      if (e.tipo === 'scatto') { const n = T.soluzioni(e).length, [a, b] = T.LIVELLI[liv].sol; assert(n >= a && n <= b); assert(!/undefined|NaN/.test(e.nota), e.nota); testi.add(e.testo); }
+    }
+  }
+  assert(testi.size >= 6, 'poca varietà: ' + testi.size);
+});
+test('il giro del giorno è uguale per tutti', () => {
+  const f = s => JSON.stringify(T.giroIncarichi(s, 2)); assert.equal(f(20261222), f(20261222)); assert.notEqual(f(20261222), f(20261223));
+});
 
 function jpeg(le) {
   const b = Buffer.alloc(200), w16 = (v, o) => le ? b.writeUInt16LE(v, o) : b.writeUInt16BE(v, o), w32 = (v, o) => le ? b.writeUInt32LE(v, o) : b.writeUInt32BE(v, o);

@@ -12,6 +12,7 @@ Gioco per imparare la fotografia sbagliando: si scatta con una fotocamera simula
 | `js/gesso.js` | testa in gesso con ombre calcolate |
 | `js/exif.js` | lettura dei dati di scatto dai JPEG |
 | `js/lezioni.js` | testi, obiettivi e soluzioni: qui si aggiungono gli esercizi |
+| `js/incarichi.js` | incarichi generati, tre livelli, giro del giorno |
 | `js/app.js` | schermate, progressi, ripasso, missioni |
 
 ## Limiti

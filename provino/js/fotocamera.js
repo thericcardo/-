@@ -69,10 +69,13 @@ function sfoca(src, diam) {
 
 // opz.mirino: come in una mirrorless, si vedono esposizione e profondità di campo,
 // ma non il movimento né il rumore. Quelli si scoprono solo scattando.
+// opz.ottico: come in una reflex, si vede la scena e basta.
+const cacheLivelli = new WeakMap();
+function livello(l) { if (!cacheLivelli.has(l.disegna)) cacheLivelli.set(l.disegna, lineare(l.disegna)); return cacheLivelli.get(l.disegna); }
 function scatta(canvas, sc, s, opz = {}) {
-  const m = misura(sc, s), tot = new Float32Array(W * H * 4);
+  const m = { ...misura(sc, s), ...(opz.ottico && { stop: 0, coc: () => 0 }) }, tot = new Float32Array(W * H * 4);
   sc.livelli.forEach(l => {
-    let p = sfoca(l.cache ||= lineare(l.disegna), m.coc(l.dist));
+    let p = sfoca(livello(l), m.coc(l.dist));
     if (!opz.mirino) {
       const v = l.mobile ? m.soggetto : m.sciaSfondo;
       if (v > 1.5) p = media(p, Math.min(v, 380), sc.asse !== 'y');

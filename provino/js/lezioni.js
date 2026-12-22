@@ -74,7 +74,7 @@ const ESERCIZI = Object.fromEntries(LEZIONI.flatMap(l => (l.es || []).map((e, i)
 // Uno scatto per unità: la prima che non riesce è il punto di partenza.
 const INGRESSO = ['t1:1', 'd1:2', 'e1:2', 'c1:0', 'l1:1'];
 
-const scenaDi = e => e.treppiede ? { ...SCENE[e.scena], treppiede: true } : SCENE[e.scena];
+const scenaDi = e => e.sc || (e.treppiede ? { ...SCENE[e.scena], treppiede: true } : SCENE[e.scena]);
 function controlla(e, s) {
   let arg;
   if (e.tipo === 'scatto') arg = [misura(scenaDi(e), automatico(scenaDi(e), s, e.modo))];
@@ -84,6 +84,7 @@ function controlla(e, s) {
 }
 // Cerca una soluzione per tentativi: serve al pulsante di aiuto e ai test.
 function risolvi(e) {
+  if (e.bersaglio) return e.bersaglio;
   const prova = s => controlla(e, s).every(c => c.ok);
   if (e.tipo === 'scatto') for (let iso = 0; iso < 8; iso++) for (let a = 0; a < 9; a++) for (let t = 0; t < 13; t++) if (prova({ a, t, iso })) return automatico(scenaDi(e), { a, t, iso }, e.modo);
   if (e.tipo === 'luce') for (let dim = 0; dim < 5; dim++) for (let el = 45; el >= -20; el -= 5) for (let az = 0; az <= 180; az += 5) if (prova({ az, el, dim })) return { az, el, dim };
