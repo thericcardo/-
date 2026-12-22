@@ -79,6 +79,8 @@ test('leggere le foto: dati completi e risposte non sempre nella stessa posizion
     assert(fs.existsSync(path.join(__dirname, '../foto', f.id + '.jpg')), f.id); assert(T.SEZIONI.some(s => s.id === f.sez)); assert.equal(f.legge.length, 5); assert(f.meglio && f.credito && f.linee);
     for (const e of f.es) if (e.tipo === 'confronto') for (const { r: [x, y, w, h] } of e.opz) assert(x >= 0 && y >= 0 && x + w <= 1 && y + h <= 1);
   }
+  for (const s of T.SEZIONI) assert.equal(T.FOTO.filter(f => f.sez === s.id).length, 6, s.id);
+  assert.equal(new Set(T.FOTO.map(f => f.id)).size, 30); assert(!T.FOTO.some(f => T.USCITE.some(u => u.id === f.id) || T.LEZIONI.some(l => l.id === f.id)));
   const g = T.FOTO.flatMap(f => f.es).filter(e => e.tipo === 'confronto').map(e => e.giusta); assert(g.includes(0) && g.includes(1));
 });
 test('la composizione pesa più di ogni altra voce', () => {
