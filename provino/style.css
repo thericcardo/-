@@ -31,7 +31,7 @@ canvas{display:block;width:100%}
 .foto.neg .imm::after{content:"";position:absolute;inset:0;background:#f0813a;mix-blend-mode:multiply}
 .foto:hover .imm{filter:brightness(1.12)}
 .foto .nome{display:block;padding:6px 2px 2px;font-size:15px;line-height:1.2;font-weight:600}
-.foto .voto{color:var(--giallo);font-size:14px;font-weight:600;display:block;padding:0 2px}
+.museo .voto::first-letter{text-transform:uppercase}.foto .voto{color:var(--giallo);font-size:14px;font-weight:600;display:block;padding:0 2px}
 .vuota{position:absolute;inset:0;display:grid;place-items:center;z-index:1}.vuota svg{width:34%}
 .matita{position:absolute;inset:-14% -7% auto;width:114%;aspect-ratio:3/2.1;z-index:2;pointer-events:none;overflow:visible}
 .matita path{fill:none;stroke:#ff3b30;stroke-width:5;stroke-linecap:round;stroke-dasharray:900;animation:segna .9s ease-out}
