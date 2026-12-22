@@ -1,8 +1,8 @@
 // node --test provino/test
 const { test } = require('node:test'), assert = require('node:assert'), fs = require('fs'), vm = require('vm'), path = require('path');
 const leggi = f => fs.readFileSync(path.join(__dirname, '../js', f), 'utf8');
-const T = vm.runInNewContext(['fotocamera.js', 'scene.js', 'gesso.js', 'exif.js', 'lezioni.js', 'incarichi.js', 'uscite.js', 'leggere.js'].map(leggi).join('\n') +
-  ';({ESERCIZI,INGRESSO,SCENE,scenaDi,errore,risolvi,controlla,leggiExif,LEZIONI,giroIncarichi,soluzioni,LIVELLI,USCITE,voto,analizza,diverse,recente,tecnica,leggiGiudizio,punteggio,premio,CRITERI,FOTO,SEZIONI,dentro,leggiRitaglio,richiestaSezione,richiesta})', { Math, Date });
+const T = vm.runInNewContext(['fotocamera.js', 'scene.js', 'gesso.js', 'exif.js', 'lezioni.js', 'incarichi.js', 'uscite.js', 'leggere.js', 'occhio.js'].map(leggi).join('\n') +
+  ';({ESERCIZI,INGRESSO,SCENE,scenaDi,errore,risolvi,controlla,leggiExif,LEZIONI,giroIncarichi,soluzioni,LIVELLI,USCITE,voto,analizza,diverse,recente,tecnica,leggiGiudizio,punteggio,premio,CRITERI,FOTO,SEZIONI,dentro,leggiRitaglio,richiestaSezione,richiesta,sfidaOcchio,difettiDi,DIFETTI,INDIZI,ESCLUSI,simili,puntiOcchio,andamento,puntoDebole})', { Math, Date });
 
 for (const [k, e] of Object.entries(T.ESERCIZI)) test(`${k} ${e.testo}`, () => {
   if (e.prove) {
@@ -118,4 +118,38 @@ test('le domande sulle foto non si indovinano dalla forma', () => {
   assert(quota(e => l(e)[e.giusta] === Math.max(...l(e))) <= .42, 'vince troppo spesso la più lunga');
   assert(quota(e => l(e)[e.giusta] === Math.min(...l(e))) <= .42, 'vince troppo spesso la più corta');
   for (const i of [0, 1, 2]) assert(Math.abs(quota(e => e.giusta === i) - 1 / 3) < .1, `posizione ${i}`);
+});
+
+const giorni = Array.from({ length: 400 }, (_, i) => new Date(Date.UTC(2026, 11, 22 + i)).toISOString().slice(0, 10));
+test('L’occhio: 400 giorni validi, uguali per tutti, foto ripetute solo dopo 12 giorni', () => {
+  for (const f of T.FOTO) for (const g of [f.id]) assert(T.difettiDi(g).length >= 3, g);
+  for (const id of [...Object.keys(T.INDIZI), ...Object.keys(T.ESCLUSI)]) assert(T.FOTO.some(f => f.id === id), id);
+  const visti = {};
+  giorni.forEach((g, i) => {
+    const s = T.sfidaOcchio(g); assert.equal(JSON.stringify(s), JSON.stringify(T.sfidaOcchio(g))); assert.equal(s.length, 5);
+    for (const e of s) {
+      if (visti[e.id] != null) assert.equal(i - visti[e.id], 12, `${e.id} torna troppo presto`); visti[e.id] = i;
+      assert.equal(e.opz.length, 3); assert.equal(e.opz.filter(o => !o.difetto).length, 1); assert.equal(e.opz[e.giusta].difetto, '');
+      assert(e.chiedi >= 0 && e.chiedi !== e.giusta); assert.equal(new Set(e.cause).size, 3);
+      for (const c of e.cause) { assert(T.DIFETTI[c]); for (const d of e.cause) assert(!(c !== d && T.simili(c, d)), `${e.id}: ${c} e ${d} si confondono`); }
+      for (const o of e.opz) { if (o.difetto) assert(e.cause.includes(o.difetto)); const [x, y, w, h] = o.r; assert(x >= -1e-9 && y >= -1e-9 && x + w <= 1 + 1e-9 && y + h <= 1 + 1e-9 && w > .55, `${g} ${e.id} ${o.r}`); }
+      const s0 = T.INDIZI[e.id]?.s, r = e.opz[e.giusta].r; // la versione buona non taglia mai il soggetto
+      if (s0) assert(r[0] <= s0[0] + 1e-9 && r[1] <= s0[1] + 1e-9 && r[0] + r[2] >= s0[0] + s0[2] - 1e-9 && r[1] + r[3] >= s0[1] + s0[3] - 1e-9, `${g} ${e.id}: soggetto tagliato nella buona`);
+    }
+  });
+});
+test('L’occhio: posizione e zoom non fanno indovinare', () => {
+  const e = giorni.flatMap(T.sfidaOcchio), quota = f => e.filter(f).length / e.length, w = o => o.r[2];
+  for (const i of [0, 1, 2]) assert(Math.abs(quota(x => x.giusta === i) - 1 / 3) < .04, `posizione ${i}`);
+  for (const i of [0, 1, 2]) assert(Math.abs(quota(x => x.opz[x.chiedi].difetto === x.cause[i]) - 1 / 3) < .04, `risposta ${i}`);
+  const larga = quota(x => x.opz.every(o => w(o) <= w(x.opz[x.giusta]))), stretta = quota(x => x.opz.every(o => w(o) >= w(x.opz[x.giusta])));
+  assert(larga < .45 && stretta < .45, `zoom: ${larga} ${stretta}`);
+  const conta = {}; for (const x of e) for (const o of x.opz) if (o.difetto) conta[o.difetto] = (conta[o.difetto] || 0) + 1;
+  for (const d of Object.keys(T.DIFETTI)) assert(conta[d] > 100, `${d} quasi mai usato: ${conta[d]}`);
+});
+test('L’occhio: punti, medie e punto debole', () => {
+  assert.equal(T.puntiOcchio([[1, 1], [1, 0], [0, 1], [0, 0], [1, 1]]), 60);
+  const a = T.andamento({ '2026-12-22': 80, '2026-12-16': 60, '2026-12-15': 40, '2026-12-09': 20, '2026-12-08': 100 }, '2026-12-22');
+  assert.equal(a.ora, 70); assert.equal(a.prima, 30); assert.equal(a.migliore, 100); assert.equal(T.andamento({ '2026-12-22': 50 }, '2026-12-22').prima, null);
+  assert.equal(T.puntoDebole({ storta: [1, 4], scura: [2, 3], bordo: [0, 2] }), 'storta'); assert.equal(T.puntoDebole({ storta: [4, 4] }), '');
 });

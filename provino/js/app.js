@@ -1,6 +1,6 @@
 {
 const vista = document.getElementById('vista'), $ = s => vista.querySelector(s), CHIAVE = 'provino-v1';
-const VUOTO = { punti: 0, serie: 0, ultimo: '', fatte: {}, errori: [], partenza: null, mezzo: '', record: {}, delGiorno: null, muto: false, uscite: {}, lette: {}, sez: {} };
+const VUOTO = { punti: 0, serie: 0, ultimo: '', fatte: {}, errori: [], partenza: null, mezzo: '', record: {}, delGiorno: null, muto: false, uscite: {}, lette: {}, sez: {}, occhio: {}, difetti: {}, occhioOra: null };
 let dati = { ...VUOTO }, turno = null;
 try { dati = { ...VUOTO, ...JSON.parse(localStorage.getItem(CHIAVE) || '{}') }; } catch { /* senza salvataggio si gioca lo stesso */ }
 dati.errori = dati.errori.filter(k => ESERCIZI[k]); // via gli esercizi tolti da una versione all'altra
@@ -58,7 +58,7 @@ function casa() {
   ${n ? `<button class="btn rosso" data-apri="${n.id}">Continua</button>` : ''}
   <button class="btn piano" data-fa="ripasso" ${dati.errori.length ? '' : 'disabled'}>${dati.errori.length ? `Ripassa ${dati.errori.length} ${dati.errori.length === 1 ? 'errore' : 'errori'}` : 'Nessun errore da ripassare'}</button>`}
   <p class="nota">I progressi restano in questo browser.</p></aside>
-  <div class="foglio"><section class="incarichi"><div><h2>Incarichi</h2><p>Cinque clienti, tre pose ciascuno. Ogni giro è diverso.</p></div>
+  <div class="foglio">${riquadroOcchio()}<section class="incarichi"><div><h2>Incarichi</h2><p>Cinque clienti, tre pose ciascuno. Ogni giro è diverso.</p></div>
   <button class="btn giorno" data-inc="0">${dati.delGiorno?.data === giorno(0) ? `Oggi: ${dati.delGiorno.punti} su 150. Rigioca` : 'Giro del giorno, uguale per tutti'}</button>
   <div class="gradi">${[1, 2, 3].map(l => `<button data-inc="${l}"><b>${LIVELLI[l].nome}</b><span>${LIVELLI[l].frase}</span><span>${dati.record[l] ? `Record ${dati.record[l]} su 150` : 'Mai giocato'}</span></button>`).join('')}</div></section>
   <section class="striscia"><h2>Leggere le foto</h2><p>Sessanta fotografie vere, di oggi e di ieri, da smontare pezzo per pezzo. Poi tocca a una tua.</p><div class="pellicola cinque">${SEZIONI.map(s => { const f = FOTO.filter(x => x.sez === s.id), n = f.filter(x => dati.lette[x.id]).length; return `<button class="foto" data-sez="${s.id}"><span class="imm"><img src="foto/${f[0].id}.jpg" alt="" loading="lazy"></span><span class="nome">${s.nome}</span><span class="voto">${dati.sez[s.id] ? `La tua: ${dati.sez[s.id].voto}, ${dati.sez[s.id].punti}` : `${n} su ${f.length}`}</span></button>`; }).join('')}</div></section>
@@ -69,6 +69,72 @@ function casa() {
   }).join('')}</div></section>`).join('')}</div></div>`);
   const c = [...vista.querySelectorAll('[data-cop]')];
   (function uno() { const k = c.shift(); if (k?.isConnected) { copertina(k, k.dataset.cop); setTimeout(uno); } })();
+}
+
+// L'occhio: la sfida del giorno. Si gioca una volta sola; a metà si può uscire e riprendere.
+const dataIt = d => d.split('-').reverse().join('/');
+function settimana(oggi) {
+  const n = numeroGiorno(oggi), g = Array.from({ length: 7 }, (_, i) => new Date((n - 6 + i) * 864e5).toISOString().slice(0, 10));
+  return `<ol class="sette" aria-label="Ultimi sette giorni">${g.map(d => { const p = dati.occhio[d]; return `<li><b>${p ?? '–'}</b><span class="col"><i style="height:${p ?? 0}%"></i></span><span>${d === oggi ? 'oggi' : 'DLMMGVS'[new Date(d + 'T12:00Z').getUTCDay()]}</span></li>`; }).join('')}</ol>`;
+}
+function riquadroOcchio() {
+  const oggi = giorno(0), p = dati.occhio[oggi], ora = dati.occhioOra?.data === oggi && dati.occhioOra.esiti.length ? dati.occhioOra.esiti.filter(x => x.length > 1).length + 1 : 0;
+  return `<section class="occhio"><div><h2>L’occhio</h2><p>${p != null ? 'Fatta. Domani ne trovi altre cinque.' : 'Cinque foto al giorno, uguali per tutti. Due versioni su tre le ho rovinate: trova quella buona e di’ che cosa non va nelle altre.'}</p></div>
+  <button class="btn giorno" data-fa="occhio">${p != null ? `Oggi: ${p} su 100` : ora ? `Riprendi dalla ${ora}ª foto` : 'Gioca la sfida di oggi'}</button>${Object.keys(dati.occhio).length ? settimana(oggi) : ''}</section>`;
+}
+function disegnaVersione(c, im, o) {
+  const [x, y, a, b] = o.r, W = im.naturalWidth, H = im.naturalHeight, w = c.width = Math.round(W * a), h = c.height = Math.round(H * b), q = c.getContext('2d');
+  if (o.gradi) { const g = o.gradi * Math.PI / 180, z = Math.cos(g) + Math.max(w / h, h / w) * Math.abs(Math.sin(g)); q.translate(w / 2, h / 2); q.rotate(g); q.scale(z, z); q.translate(-w / 2, -h / 2); }
+  q.drawImage(im, W * x, H * y, w, h, 0, 0, w, h);
+  if (o.tinta) { q.globalCompositeOperation = 'multiply'; q.globalAlpha = o.tinta[1]; q.fillStyle = o.tinta[0]; q.fillRect(0, 0, w, h); }
+  c.style.filter = o.filtro || ''; c.classList.add('vera');
+}
+function sfida() {
+  const oggi = giorno(0); if (dati.partenza === null) dati.partenza = 0;
+  if (dati.occhio[oggi] != null) return fineSfida(oggi);
+  if (dati.occhioOra?.data !== oggi) dati.occhioOra = { data: oggi, esiti: [] };
+  salva(); domandaOcchio();
+}
+// Ogni risposta si salva subito: uscire e rientrare non dà un secondo tentativo.
+function domandaOcchio() {
+  const ora = dati.occhioOra, giro = sfidaOcchio(ora.data), i = ora.esiti.findIndex(x => x.length < 2), n = i < 0 ? ora.esiti.length : i;
+  if (n >= giro.length) return fineSfida(ora.data);
+  const e = giro[n], f = FOTO.find(x => x.id === e.id); turno = { occhio: true };
+  mostra(`<div class="gioco">${testata(n, giro.length)}<div class="corpo"><h2 tabindex="-1">Quale tieni?</h2><p class="spiega">Foto ${n + 1} di ${giro.length}. Una versione è buona, le altre due le ho rovinate io${n ? n > 2 ? ', e di poco' : '' : ': qui si vede bene, poi sempre meno'}.</p>
+  <div class="scelte foto2 tris">${e.opz.map((_, k) => `<button class="scelta" data-i="${k}"><canvas></canvas><span>Foto ${'ABC'[k]}</span></button>`).join('')}</div><div id="perche"></div></div><div id="esito" aria-live="polite"></div></div>`, 'h2');
+  const im = new Image(), carte = [...vista.querySelectorAll('.tris .scelta')];
+  im.onload = () => { if (!carte[0].isConnected) return; if (im.naturalHeight > im.naturalWidth) $('.tris').classList.add('alte'); carte.forEach((c, k) => disegnaVersione(c.firstChild, im, e.opz[k])); };
+  im.src = `foto/${e.id}.jpg`;
+  const perche = scelta => {
+    const ok = scelta === e.giusta, q = ok ? e.chiedi : scelta, causa = e.opz[q].difetto;
+    carte.forEach((c, k) => { c.disabled = true; if (k === e.giusta) c.classList.add('giusta'); else if (k === scelta) c.classList.add('sbagliata'); if (k === q) c.classList.add('sotto'); });
+    $('#perche').innerHTML = `<h3 class="domanda" tabindex="-1">${ok ? 'Sì, è la ' + 'ABC'[e.giusta] + '.' : `No, quella buona è la ${'ABC'[e.giusta]}.`} Che cosa non va nella ${'ABC'[q]}?</h3><div class="scelte cause">${e.cause.map(k => `<button class="scelta" data-k="${k}">${DIFETTI[k].nome}</button>`).join('')}</div>`;
+    $('.domanda').focus({ preventScroll: true }); $('#perche').scrollIntoView({ block: 'nearest' });
+    $('.cause').onclick = ev => {
+      const b = ev.target.closest('.scelta'); if (!b || b.disabled) return; const bene = b.dataset.k === causa;
+      ora.esiti[n] = [ok ? 1 : 0, bene ? 1 : 0]; const c = dati.difetti[causa] ||= [0, 0]; c[0] += bene ? 1 : 0; c[1]++; if (n === giro.length - 1) registraOcchio(ora); salva(); suonaEsito(bene);
+      vista.querySelectorAll('.cause .scelta').forEach(x => { x.disabled = true; if (x.dataset.k === causa) x.classList.add('giusta'); }); if (!bene) b.classList.add('sbagliata');
+      e.opz.forEach((o, k) => { carte[k].querySelector('span').textContent = `Foto ${'ABC'[k]}: ${o.difetto ? DIFETTI[o.difetto].nome.replace(/^./, l => l.toLowerCase()) : 'quella buona'}`; });
+      esito(bene, `${DIFETTI[causa].nome}${bene ? '' : ': era questo'}. ${puntiOcchio([ora.esiti[n]])} punti su 20`, `<p>${DIFETTI[causa].perche}</p><p class="nota">${f.nome}. ${f.credito}</p>`, '<button class="btn" data-fa="occhio">Avanti</button>');
+    };
+  };
+  if (ora.esiti[n]) return perche(ora.scelta);
+  $('.tris').onclick = ev => { const b = ev.target.closest('.scelta'); if (!b || b.disabled) return; const k = +b.dataset.i, ok = k === e.giusta; ora.esiti[n] = [ok ? 1 : 0]; ora.scelta = k; salva(); suonaEsito(ok); perche(k); };
+}
+// Il risultato si segna all'ultima risposta, anche se poi si chiude la pagina.
+function registraOcchio({ data, esiti }) {
+  if (dati.occhio[data] != null) return;
+  const p = dati.occhio[data] = puntiOcchio(esiti); dati.punti += p; giocato();
+  Object.keys(dati.occhio).sort().slice(0, -90).forEach(k => delete dati.occhio[k]);
+}
+function fineSfida(data) {
+  turno = null; const ora = dati.occhioOra, esiti = ora?.data === data ? ora.esiti : [];
+  const tot = dati.occhio[data], a = andamento(dati.occhio, data), k = puntoDebole(dati.difetti), righe = esiti.map(([x, y]) => (x ? '■' : '□') + (y ? '■' : '□')).join(' ');
+  const frase = a.prima != null ? a.ora > a.prima ? `Negli ultimi sette giorni fai in media ${a.ora}, nei sette prima ${a.prima}: stai migliorando.` : a.ora < a.prima ? `Negli ultimi sette giorni fai in media ${a.ora}, nei sette prima ${a.prima}. Rallenta e guarda prima i bordi.` : `La tua media è ferma a ${a.ora}.` : 'Fra una settimana ti dico se il tuo occhio migliora.';
+  mostra(`<div class="fine largo">${rullo(tot < 40 ? 'giu' : '')}<h2 tabindex="-1">L’occhio: ${tot} su 100</h2><p class="dice">${frase}</p>${settimana(data)}
+  ${k ? `<p>Il difetto che ti sfugge di più: <b>${DIFETTI[k].nome.toLowerCase()}</b>. ${DIFETTI[k].perche}</p>` : ''}<p>La prossima sfida arriva domani.</p>
+  <div class="az"><button class="btn" data-fa="casa">Torna al provino</button>${righe ? '<button class="btn piano" id="copia">Copia il risultato</button>' : ''}</div></div>`, 'h2');
+  if (righe) copia(`Provino, L’occhio del ${dataIt(data)}: ${tot}/100\n${righe}`);
 }
 
 function sezione(id) {
@@ -258,7 +324,10 @@ function fineGiro(t) {
   mostra(`<div class="fine largo">${rullo(tot < 60 ? 'giu' : '')}<h2 tabindex="-1">Voto ${v}: ${tot} punti su 150</h2><p class="dice">${tot > prima && prima ? `Nuovo record da ${LIVELLI[liv].nome.toLowerCase()}. Prima era ${prima}.` : tot === 150 ? 'Cinque clienti, cinque pose: 100 punti di premio. Sali di livello.' : `${t.esiti.filter(x => x.pose).length} clienti soddisfatti su 5.`}</p>
   <div class="pellicola">${t.esiti.map(x => `<figure><img src="${x.foto}" alt=""><figcaption>${x.pose ? `${x.pose}ª posa, ${x.punti} punti` : 'Non consegnata'}</figcaption></figure>`).join('')}</div>
   <div class="az"><button class="btn" data-fa="casa">Torna al provino</button><button class="btn piano" data-inc="${liv}">Altri cinque clienti</button>${oggi ? '<button class="btn piano" id="copia">Copia il risultato</button>' : ''}</div></div>`, 'h2');
-  if (oggi) $('#copia').onclick = async ev => { const b = ev.currentTarget; const testo = `Provino, giro del ${oggi.split('-').reverse().join('/')}: ${tot}/150\n${righe}`; try { await navigator.clipboard.writeText(testo); b.textContent = 'Copiato'; } catch { b.outerHTML = '<textarea id="testo" rows="2" readonly aria-label="Risultato da copiare"></textarea>'; $('#testo').value = testo; $('#testo').select(); } };
+  if (oggi) copia(`Provino, giro del ${dataIt(oggi)}: ${tot}/150\n${righe}`);
+}
+function copia(testo) {
+  $('#copia').onclick = async ev => { const b = ev.currentTarget; try { await navigator.clipboard.writeText(testo); b.textContent = 'Copiato'; } catch { b.outerHTML = '<textarea id="testo" rows="2" readonly aria-label="Risultato da copiare"></textarea>'; $('#testo').value = testo; $('#testo').select(); } };
 }
 
 function fine() {
@@ -332,6 +401,7 @@ vista.onclick = ev => {
   if (b.dataset.d) return turno?.azioni?.leva(b.dataset.d, +b.dataset.v);
   const fa = b.dataset.fa;
   if (fa === 'casa') casa();
+  if (fa === 'occhio') sfida();
   if (fa === 'zero') { dati.partenza = 0; salva(); casa(); }
   if (fa === 'ingresso') { turno = { ingresso: true, coda: [...INGRESSO], i: 0, sbagliati: [], foto: '' }; esercizio(); }
   if (fa === 'ripasso') { turno = { ripasso: true, coda: dati.errori.slice(0, 5), i: 0, sbagliati: [], foto: '' }; esercizio(); }
@@ -344,7 +414,7 @@ vista.onclick = ev => {
 const uscite = schermateUscite({ vista, $, dati, salva, giocato, mostra, testata, SI, NO, suonaEsito });
 
 // Se la pagina si aggiorna a metà lezione, si riprende dallo stesso esercizio.
-const hot = window.claude?.hot, avvia = d => { if (d?.turno?.giro || d?.turno?.coda?.every(k => ESERCIZI[k])) { turno = d.turno; esercizio(); } else casa(); };
+const hot = window.claude?.hot, avvia = d => { if (d?.turno?.occhio) sfida(); else if (d?.turno?.giro || d?.turno?.coda?.every(k => ESERCIZI[k])) { turno = d.turno; esercizio(); } else casa(); };
 hot?.snapshot(() => ({ turno: turno && { ...turno, azioni: undefined } }));
 hot?.ready ? hot.ready(avvia) : avvia(hot?.data);
 }

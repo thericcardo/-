@@ -14,6 +14,7 @@ Gioco per imparare la fotografia sbagliando: si scatta con una fotocamera simula
 | `js/lezioni.js` | testi, obiettivi e soluzioni: qui si aggiungono gli esercizi |
 | `js/incarichi.js` | incarichi generati, tre livelli, giro del giorno |
 | `js/leggere.js` | 60 foto vere divise in 5 temi: esercizi, analisi, crediti |
+| `js/occhio.js` | la sfida del giorno: rovina apposta due versioni su tre, con difetti noti |
 | `foto/` | le 60 foto: Art Institute of Chicago, Cleveland Museum of Art e Skitterphoto (CC0), NASA |
 | `js/uscite.js` | uscite: esercizi, analisi delle foto, punteggio da 0 a 1000 |
 | `js/uscite-ui.js` | caricamento, scelta delle tre foto, pagella |
@@ -31,6 +32,12 @@ Gioco per imparare la fotografia sbagliando: si scatta con una fotocamera simula
 Lo sguardo si divide in composizione 250, interesse 150, cornice 100, colore e luce 100, fuoco 50, scelta 50. Una foto singola si può far valutare su un solo tema: cinque domande da 200 punti.
 
 E, D, C, B e A valgono 200 punti ciascuna. S è solo 1000. Il giudizio di Claude funziona soltanto quando il gioco è aperto da claude.ai, con il consenso di chi gioca.
+
+## L'occhio
+
+Cinque foto al giorno, uguali per tutti, un solo tentativo. Per ogni foto si sceglie la versione buona fra tre (10 punti) e si dice che cosa non va in un'altra (10 punti). I difetti li aggiunge il gioco, sempre più lievi dalla prima alla quinta foto. Il gioco confronta la media degli ultimi 7 giorni con quella dei 7 precedenti.
+
+Le foto sono le 60 di "Leggere le foto": ognuna torna dopo 12 giorni con altri difetti. Per aggiungerne, vedi `INDIZI` ed `ESCLUSI`.
 
 ## Limiti
 
