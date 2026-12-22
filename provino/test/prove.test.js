@@ -1,8 +1,8 @@
 // node --test provino/test
 const { test } = require('node:test'), assert = require('node:assert'), fs = require('fs'), vm = require('vm'), path = require('path');
 const leggi = f => fs.readFileSync(path.join(__dirname, '../js', f), 'utf8');
-const T = vm.runInNewContext(['fotocamera.js', 'scene.js', 'gesso.js', 'exif.js', 'lezioni.js', 'incarichi.js', 'uscite.js', 'leggere.js', 'occhio.js'].map(leggi).join('\n') +
-  ';({ESERCIZI,INGRESSO,SCENE,scenaDi,errore,risolvi,controlla,leggiExif,LEZIONI,giroIncarichi,soluzioni,LIVELLI,USCITE,voto,analizza,diverse,recente,tecnica,leggiGiudizio,punteggio,premio,CRITERI,FOTO,SEZIONI,dentro,leggiRitaglio,richiestaSezione,richiesta,sfidaOcchio,difettiDi,DIFETTI,INDIZI,ESCLUSI,simili,puntiOcchio,andamento,puntoDebole})', { Math, Date });
+const T = vm.runInNewContext(['fotocamera.js', 'scene.js', 'gesso.js', 'exif.js', 'lezioni.js', 'grading.js', 'incarichi.js', 'uscite.js', 'leggere.js', 'occhio.js'].map(leggi).join('\n') +
+  ';({ESERCIZI,INGRESSO,SCENE,scenaDi,errore,risolvi,controlla,leggiExif,LEZIONI,giroIncarichi,soluzioni,LIVELLI,USCITE,voto,analizza,diverse,recente,tecnica,leggiGiudizio,punteggio,premio,CRITERI,FOTO,SEZIONI,dentro,leggiRitaglio,richiestaSezione,richiesta,sfidaOcchio,difettiDi,DIFETTI,INDIZI,ESCLUSI,simili,puntiOcchio,andamento,puntoDebole,curva,tabella,sviluppaPixel,somma,NEUTRA,VOCI,RICETTE,UNITA})', { Math, Date });
 
 for (const [k, e] of Object.entries(T.ESERCIZI)) test(`${k} ${e.testo}`, () => {
   if (e.prove) {
@@ -152,4 +152,28 @@ test('L’occhio: punti, medie e punto debole', () => {
   const a = T.andamento({ '2026-12-22': 80, '2026-12-16': 60, '2026-12-15': 40, '2026-12-09': 20, '2026-12-08': 100 }, '2026-12-22');
   assert.equal(a.ora, 70); assert.equal(a.prima, 30); assert.equal(a.migliore, 100); assert.equal(T.andamento({ '2026-12-22': 50 }, '2026-12-22').prima, null);
   assert.equal(T.puntoDebole({ storta: [1, 4], scura: [2, 3], bordo: [0, 2] }), 'storta'); assert.equal(T.puntoDebole({ storta: [4, 4] }), '');
+});
+
+test('color grading: neutra non cambia niente, ogni cursore va nel verso giusto', () => {
+  for (let c = 0; c < 3; c++) for (let v = 0; v <= 1; v += .1) assert(Math.abs(T.curva(T.NEUTRA, c, v) - v) < 1e-9);
+  const px = (p, ...rgb) => [...T.sviluppaPixel([...rgb, 255], { ...T.NEUTRA, ...p })];
+  assert.deepEqual(px({}, 10, 128, 240), [10, 128, 240, 255]);
+  const g = [128, 128, 128]; let q = px({ temp: 50 }, ...g); assert(q[0] > 128 && q[2] < 128); q = px({ temp: -50 }, ...g); assert(q[0] < 128 && q[2] > 128);
+  q = px({ tinta: 50 }, ...g); assert(q[1] < 128 && q[0] > 128); q = px({ neri: 50 }, 0, 0, 0); assert(q[0] > 20 && q[0] === q[2]);
+  q = px({ sat: -100 }, 200, 80, 40); assert(Math.abs(q[0] - q[2]) <= 1); q = px({ contr: 60 }, 60, 128, 200); assert(q[0] < 60 && Math.abs(q[1] - 128) <= 1 && q[2] > 200);
+  const buio = px({ ombre: -60 }, 40, 40, 40), luce = px({ ombre: -60 }, 230, 230, 230); assert(buio[2] - buio[0] > 25 && luce[2] - luce[0] < 6, 'le ombre non devono colorare le luci');
+  const chiaro = px({ luci: 60 }, 220, 220, 220), nero = px({ luci: 60 }, 30, 30, 30); assert(chiaro[0] - chiaro[2] > 25 && nero[0] - nero[2] < 6);
+  for (const p of T.RICETTE) for (let c = 0; c < 3; c++) { const t = T.tabella({ ...T.NEUTRA, ...p.p }, c); t.forEach((v, i) => { assert(v >= 0 && v <= 1); if (i) assert(v >= t[i - 1] - 1e-9, p.nome + ': toni invertiti'); }); }
+});
+test('color grading: esercizi con dati coerenti', () => {
+  const es = Object.entries(T.ESERCIZI).filter(([k]) => /^g\d/.test(k)); assert.equal(es.length, 20);
+  for (const [k, e] of es) {
+    if (e.tipo === 'testo') { assert.equal(e.opz.length, 3, k); continue; }
+    assert(fs.existsSync(path.join(__dirname, '../foto', e.img + '.jpg')), k);
+    for (const [n, v] of Object.entries(T.risolvi(e))) { assert(T.VOCI[n]); assert(v % 10 === 0 && (e.leve.includes(n) || v === 0), `${k}: ${n} non raggiungibile`); }
+    for (const n of e.leve) for (const v of [-100, 100]) for (const c of T.controlla(e, { ...e.inizio, [n]: n === 'neri' ? Math.max(0, v) : v })) assert(c.ok || c.aiuto.length > 5, `${k}: manca un aiuto`);
+    if (e.base) for (const n of Object.keys(e.base)) assert.equal(e.base[n] + T.risolvi(e)[n], 0, `${k}: la soluzione deve essere neutra`);
+  }
+  const d = es.filter(([, e]) => e.tipo === 'testo').map(([, e]) => e), piu = d.filter(e => e.opz[e.giusta].length === Math.max(...e.opz.map(o => o.length))).length;
+  assert(piu <= d.length / 2, 'vince troppo spesso la più lunga: ' + piu); for (const i of [0, 1, 2]) assert(d.filter(e => e.giusta === i).length >= 2);
 });

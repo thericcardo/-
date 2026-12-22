@@ -81,12 +81,12 @@ function controlla(e, s) {
   let arg;
   if (e.tipo === 'scatto') arg = [misura(scenaDi(e), automatico(scenaDi(e), s, e.modo))];
   if (e.tipo === 'quadro') arg = [s, n => nelFotogramma(PANORAMI[e.pan].punti[n], s)];
-  if (e.tipo === 'luce') arg = [s];
+  if (e.tipo === 'luce' || e.tipo === 'grade') arg = [s];
   return e.prove.map(([nome, ok, aiuto]) => { const v = ok(...arg); return { nome, ok: v, aiuto: v ? '' : aiuto(...arg) }; });
 }
 // Cerca una soluzione per tentativi: serve al pulsante di aiuto e ai test.
 function risolvi(e) {
-  if (e.bersaglio) return e.bersaglio;
+  if (e.bersaglio || e.soluzione) return e.bersaglio || e.soluzione;
   const prova = s => controlla(e, s).every(c => c.ok);
   if (e.tipo === 'scatto') {
     const sc = scenaDi(e), v = (n, da, a) => !libere(e).includes(n) ? [e.inizio?.[n]] : Array.from({ length: a - da + 1 }, (_, i) => da + i);

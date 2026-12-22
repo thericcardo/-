@@ -77,6 +77,11 @@ figure{margin:0;color:#fff}figure img{display:block;width:100%;aspect-ratio:3/2;
 .coppia{display:flex;flex-wrap:wrap;gap:20px}.coppia canvas{width:auto;max-width:100%;max-height:440px}.coppia figure{color:inherit}.coppia figcaption{font-weight:700;font-size:16px}
 .consigli{list-style:none;padding:0;margin:0;display:grid;gap:6px;font-size:19px}.sguardo.largo li{grid-template-columns:minmax(0,1fr) 70px minmax(0,1.3fr)}
 
+/* Color grading */
+.tavolo{align-self:start;display:grid;gap:10px}.tavolo.doppio{grid-template-columns:repeat(2,minmax(0,1fr))}.tavolo figure>div,.prova-colore{background:#000;display:grid;place-items:center}.tavolo canvas{width:auto;max-width:100%;max-height:min(62vh,560px)}.prova-colore canvas{width:auto;max-width:100%;height:120px}
+.tavolo figcaption{font-size:16px;font-weight:700}.ricetta{position:absolute}.macchina #prima{min-height:44px;padding:6px 16px;font-size:16px}
+@media (max-width:860px){.tavolo{position:sticky;top:0;z-index:2;background:#16110e;padding:6px 0}.tavolo canvas{max-height:36vh}}
+.ricette{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}.ricette .btn{min-height:44px;padding:6px 14px;font-size:16px}.az.lab{margin-top:18px}
 /* Lezione */
 .gioco{min-height:100vh;background:var(--carta);display:flex;flex-direction:column}
 .cima{background:var(--giallo);padding:12px 24px;display:flex;gap:16px;align-items:center}

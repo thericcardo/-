@@ -38,6 +38,7 @@ const rullo = umore => `<svg class="rullo" viewBox="0 0 170 190" aria-hidden="tr
 const COPERTINE = { t1: 'bici', t2: 'cascata', d1: 'ritratto', d2: 'monti', e1: 'bici', e2: 'palco', c1: 'costa', c2: 'molo', l1: 'gesso', l2: 'gesso' };
 function copertina(cv, id) {
   const n = COPERTINE[id];
+  if (COPERTINE_GRADE[id]) { const im = new Image(); im.onload = () => { cv.width = 360; cv.height = 240; const z = Math.max(360 / im.naturalWidth, 240 / im.naturalHeight), w = im.naturalWidth * z, h = im.naturalHeight * z; cv.getContext('2d').drawImage(im, (360 - w) / 2, (240 - h) / 2, w, h); }; im.src = `foto/${COPERTINE_GRADE[id]}.jpg`; return; }
   if (n === 'gesso') return illumina(cv, id === 'l1' ? { az: 50, el: 38, dim: 1 } : { az: -45, el: 30, dim: 4 });
   const sc = SCENE[n] || SCENE[USCITE.find(u => u.id === id)?.scena || id];
   if (PANORAMI[n]) return inquadra(cv, PANORAMI[n], n === 'costa' ? { x: 640, y: 390, z: 900, r: 0 } : { x: 600, y: 440, z: 900, r: 0 });
@@ -64,8 +65,8 @@ function casa() {
   <section class="striscia"><h2>Leggere le foto</h2><p>Sessanta fotografie vere, di oggi e di ieri, da smontare pezzo per pezzo. Poi tocca a una tua.</p><div class="pellicola cinque">${SEZIONI.map(s => { const f = FOTO.filter(x => x.sez === s.id), n = f.filter(x => dati.lette[x.id]).length; return `<button class="foto" data-sez="${s.id}"><span class="imm"><img src="foto/${f[0].id}.jpg" alt="" loading="lazy"></span><span class="nome">${s.nome}</span><span class="voto">${dati.sez[s.id] ? `La tua: ${dati.sez[s.id].voto}, ${dati.sez[s.id].punti}` : `${n} su ${f.length}`}</span></button>`; }).join('')}</div></section>
   <section class="striscia"><h2>Uscite</h2><p>Esercizi mirati, poi dieci foto vere. Ne scegli tre e ricevi un voto da E a S.</p><div class="pellicola otto">${USCITE.map(u => { const f = dati.uscite[u.id]; return `<button class="foto ${f?.voto ? '' : 'neg'}" data-uscita="${u.id}"><span class="imm">${f?.foto ? `<img src="${f.foto}" alt="">` : `<canvas data-cop="${u.id}"></canvas>`}</span><span class="nome">${u.nome}</span><span class="voto">${f?.voto ? `Voto ${f.voto}, ${f.punti}` : f?.prep != null ? 'Pronto per uscire' : 'Da fare'}</span></button>`; }).join('')}</div></section>${UNITA.map(u => `<section class="striscia"><h2>${u.nome}</h2><p>${u.frase}</p><div class="pellicola">${u.lezioni.map(l => {
     const f = dati.fatte[l.id], qui = !nuovo && l === u.lezioni.find(q => q.id === n?.id);
-    return `<button class="foto ${f ? '' : 'neg'}" data-apri="${l.id}"><span class="imm">${f?.foto ? `<img src="${f.foto}" alt="">` : l.missione ? '<span class="vuota"><svg viewBox="0 0 60 44" fill="none" stroke="#fff" stroke-width="4"><path d="M3 11h13l5-8h18l5 8h13v30H3z"/><circle cx="30" cy="25" r="9"/></svg></span>' : `<canvas data-cop="${l.id}"></canvas>`}</span>
-    <span class="nome">${l.nome}</span><span class="voto">${f ? l.missione ? 'Foto tua' : ['', 'Riuscito', 'Buono', 'Perfetto'][f.stelle] : l.missione ? 'Con foto vera' : 'Da sviluppare'}</span>${qui ? '<svg class="matita" viewBox="0 0 300 210"><path d="M170 14C60 2 8 50 12 112c4 66 80 90 160 86 78-4 122-42 116-100C282 34 200 4 120 22"/></svg>' : ''}</button>`;
+    return `<button class="foto ${f ? '' : 'neg'}" data-apri="${l.id}"><span class="imm">${f?.foto ? `<img src="${f.foto}" alt="">` : l.missione || l.laboratorio ? '<span class="vuota"><svg viewBox="0 0 60 44" fill="none" stroke="#fff" stroke-width="4"><path d="M3 11h13l5-8h18l5 8h13v30H3z"/><circle cx="30" cy="25" r="9"/></svg></span>' : `<canvas data-cop="${l.id}"></canvas>`}</span>
+    <span class="nome">${l.nome}</span><span class="voto">${f ? l.missione || l.laboratorio ? 'Foto tua' : ['', 'Riuscito', 'Buono', 'Perfetto'][f.stelle] : l.laboratorio ? 'Prova libera' : l.missione ? 'Con foto vera' : 'Da sviluppare'}</span>${qui ? '<svg class="matita" viewBox="0 0 300 210"><path d="M170 14C60 2 8 50 12 112c4 66 80 90 160 86 78-4 122-42 116-100C282 34 200 4 120 22"/></svg>' : ''}</button>`;
   }).join('')}</div></section>`).join('')}</div></div>`);
   const c = [...vista.querySelectorAll('[data-cop]')];
   (function uno() { const k = c.shift(); if (k?.isConnected) { copertina(k, k.dataset.cop); setTimeout(uno); } })();
@@ -171,6 +172,7 @@ function toccaFoto(k, e) {
 
 function apri(id) {
   const l = LEZIONI.find(x => x.id === id); if (dati.partenza === null) { dati.partenza = 0; salva(); }
+  if (l.laboratorio) return grading.laboratorio();
   if (l.missione) return missione(l);
   turno = { id, coda: l.es.map((_, i) => `${id}:${i}`), i: 0, sbagliati: [], foto: '' }; esercizio();
 }
@@ -186,7 +188,7 @@ function esercizio() {
   if (turno.i >= turno.coda.length) return fine();
   const k = turno.coda[turno.i], e = trova(k);
   mostra(`<div class="gioco">${testata(turno.i, turno.coda.length)}<div class="corpo"><h2 tabindex="-1">${e.testo}</h2>${e.nota ? `<p class="spiega">${e.nota}</p>` : ''}<div id="area"></div></div><div id="esito" aria-live="polite"></div></div>`, 'h2');
-  e.tipo === 'tocca' ? toccaFoto(k, e) : e.prove ? pratica(k, e) : scelta(k, e);
+  e.tipo === 'grade' ? grading.esercizio(k, e) : e.tipo === 'tocca' ? toccaFoto(k, e) : e.prove ? pratica(k, e) : scelta(k, e);
 }
 
 function segna(k, ok) {
@@ -411,10 +413,11 @@ vista.onclick = ev => {
   if (['scatta', 'riprova', 'aiuto'].includes(fa)) turno?.azioni?.[fa]();
 };
 
+const grading = schermateGrading({ $, dati, salva, giocato, mostra, testata, segna, esito, casa, SI, NO, AVANTI, imposta: (x, nuovo) => { turno = nuovo ? x : Object.assign(turno, x); } });
 const uscite = schermateUscite({ vista, $, dati, salva, giocato, mostra, testata, SI, NO, suonaEsito });
 
 // Se la pagina si aggiorna a metà lezione, si riprende dallo stesso esercizio.
-const hot = window.claude?.hot, avvia = d => { if (d?.turno?.occhio) sfida(); else if (d?.turno?.giro || d?.turno?.coda?.every(k => ESERCIZI[k])) { turno = d.turno; esercizio(); } else casa(); };
+const hot = window.claude?.hot, avvia = d => { if (d?.turno?.occhio) sfida(); else if (d?.turno?.giro || d?.turno?.coda?.every(k => ESERCIZI[k]) && d.turno.coda) { turno = d.turno; esercizio(); } else casa(); };
 hot?.snapshot(() => ({ turno: turno && { ...turno, azioni: undefined } }));
 hot?.ready ? hot.ready(avvia) : avvia(hot?.data);
 }
