@@ -107,7 +107,8 @@ figure{margin:0;color:#fff}figure img{display:block;width:100%;aspect-ratio:3/2;
 .scelte.foto2{grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));max-width:none}
 .scelta{border:3px solid var(--nero);background:#fff;border-radius:8px;padding:14px 18px;min-height:58px;font-size:20px;font-weight:600;text-align:left;cursor:pointer}
 .scelta:hover:enabled{background:var(--giallo)}.scelta:disabled{cursor:default;color:var(--nero)}
-.foto2 .scelta{padding:6px}.foto2 .scelta span{display:block;padding:6px 6px 2px}
+/* taglia il bordo sfumato del filtro blur, che farebbe riconoscere le versioni sfocate */
+.foto2 canvas.vera{clip-path:inset(4px)}.foto2 .scelta{padding:6px}.foto2 .scelta span{display:block;padding:6px 6px 2px}
 .scelta.giusta{background:var(--nero);color:#fff}.scelta.sbagliata{border-color:var(--rosso);color:var(--rosso)}
 .esito{position:fixed;left:0;right:0;bottom:0;background:var(--giallo);padding:16px 24px;z-index:5;max-height:55vh;overflow:auto}
 .esito.no{background:var(--rosso);color:#fff}.esito.no :focus-visible{outline-color:#fff}

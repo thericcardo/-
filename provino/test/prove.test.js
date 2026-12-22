@@ -99,6 +99,14 @@ test('i confronti non si indovinano senza guardare', () => {
   const c = T.FOTO.map(f => f.es.find(e => e.tipo === 'confronto')), n = c.length;
   const quota = f => c.filter(f).length / n, area = o => o.r[2] * o.r[3], intera = o => o.r.join() === '0,0,1,1' && !o.filtro;
   for (const e of c) { assert.equal(e.opz.length, 3, e.testo); assert.equal(new Set(e.opz.map(o => JSON.stringify(o))).size, 3, e.testo); }
+  // Un'opzione sbagliata deve sembrare possibile: niente francobolli, niente filtri che distruggono la foto.
+  for (const e of c) for (const o of e.opz) {
+    assert(area(o) >= .2 * area(e.opz[e.giusta]), 'ritaglio troppo piccolo: ' + e.testo);
+    for (const [, f, v] of o.filtro.matchAll(/([\w-]+)\(([\d.]+)/g)) {
+      const [min, max] = { blur: [0, 2], brightness: [.5, 1.7], contrast: [.7, 1.3], saturate: [.3, 2.2], sepia: [0, .6] }[f] || [];
+      assert(+v >= min && +v <= max, `filtro troppo evidente ${o.filtro}: ${e.testo}`);
+    }
+  }
   assert(quota(e => intera(e.opz[e.giusta])) <= .5, 'vince troppo spesso l’originale');
   assert(quota(e => e.opz.every(o => area(o) <= area(e.opz[e.giusta]))) <= .5, 'vince troppo spesso la più ampia');
   for (const i of [0, 1, 2]) assert(Math.abs(quota(e => e.giusta === i) - 1 / 3) < .1, `posizione ${i}`);
