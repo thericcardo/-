@@ -3,7 +3,8 @@ const W = 600, H = 400, PX_MM = W / 36;
 const DIAFRAMMI = ['f/1.4','f/2','f/2.8','f/4','f/5.6','f/8','f/11','f/16','f/22'];
 const TEMPI = ['1 s','1/2','1/4','1/8','1/15','1/30','1/60','1/125','1/250','1/500','1/1000','1/2000','1/4000'];
 const ISO = ['100','200','400','800','1600','3200','6400','12800'];
-const SCALE = { a: DIAFRAMMI, t: TEMPI, iso: ISO };
+const FOCALI = [24, 35, 50, 85, 135, 200, 300, 400];
+const distanza = m => m >= 1000 ? 'infinito' : m < 1 ? `${Math.round(m * 100)} cm` : `${String(m).replace('.', ',')} m`;
 const limita = (v, a, b) => Math.max(a, Math.min(b, v));
 
 // Stop di errore: positivo = sovraesposta.
@@ -17,15 +18,23 @@ function automatico(sc, s, modo) {
   return s;
 }
 
+// Applica alla scena la focale (s.f) e la distanza di messa a fuoco (s.d) scelte da chi scatta.
+function regolata(sc, s) {
+  if (s.f == null && s.d == null) return sc;
+  const focale = s.f != null ? FOCALI[s.f] : sc.focale;
+  return { ...sc, focale, k: s.f != null ? focale / sc.base : 1, soggetto: sc.fuoco, fuoco: s.d != null ? sc.distanze[s.d] : sc.fuoco };
+}
+
 // Misure fisiche dello scatto, in pixel sull'immagine larga 600.
 function misura(sc, s) {
+  sc = regolata(sc, s);
   const N = 2 ** ((s.a + 1) / 2), t = 2 ** -s.t, f = sc.focale;
   const coc = d => d === sc.fuoco ? 0 : f * f / (N * (sc.fuoco * 1000 - f)) * Math.abs(d - sc.fuoco) / d * PX_MM;
-  const scia = sc.velocita ? sc.velocita * 1000 * f / (sc.fuoco * 1000 - f) * PX_MM * t : 0;
+  const scia = sc.velocita ? sc.velocita * 1000 * f / ((sc.soggetto || sc.fuoco) * 1000 - f) * PX_MM * t : 0;
   return {
     stop: errore(sc, s), sfondo: coc(sc.sfondo), coc,
     soggetto: sc.panning ? scia * .04 : scia, sciaSfondo: sc.panning ? scia : 0,
-    mosso: sc.treppiede || sc.panning ? 0 : t * f * 1.5, iso: s.iso, t: s.t, a: s.a
+    mosso: sc.treppiede || sc.panning ? 0 : t * f * 1.5, iso: s.iso, t: s.t, a: s.a, focale: f
   };
 }
 
@@ -71,11 +80,16 @@ function sfoca(src, diam) {
 // ma non il movimento né il rumore. Quelli si scoprono solo scattando.
 // opz.ottico: come in una reflex, si vede la scena e basta.
 const cacheLivelli = new WeakMap();
-function livello(l) { if (!cacheLivelli.has(l.disegna)) cacheLivelli.set(l.disegna, lineare(l.disegna)); return cacheLivelli.get(l.disegna); }
+// Con una focale più lunga si ridisegna la scena ingrandita attorno al suo centro d'interesse.
+function livello(l, k = 1, [cx, cy] = [W / 2, H / 2]) {
+  const c = cacheLivelli.get(l.disegna); if (c?.k === k) return c.dati;
+  const dati = lineare(x => { x.translate(cx * (1 - k), cy * (1 - k)); x.scale(k, k); l.disegna(x); });
+  cacheLivelli.set(l.disegna, { k, dati }); return dati;
+}
 function scatta(canvas, sc, s, opz = {}) {
-  const m = { ...misura(sc, s), ...(opz.ottico && { stop: 0, coc: () => 0 }) }, tot = new Float32Array(W * H * 4);
+  const m = { ...misura(sc, s), ...(opz.ottico && { stop: 0, coc: () => 0 }) }, { k = 1, centro = [W / 2, H / 2] } = regolata(sc, s), tot = new Float32Array(W * H * 4);
   sc.livelli.forEach(l => {
-    let p = sfoca(livello(l), m.coc(l.dist));
+    let p = sfoca(livello(l, k, centro), m.coc(l.dist));
     if (!opz.mirino) {
       const v = l.mobile ? m.soggetto : m.sciaSfondo;
       if (v > 1.5) p = media(p, Math.min(v, 380), sc.asse !== 'y');
@@ -87,7 +101,8 @@ function scatta(canvas, sc, s, opz = {}) {
     }
     if (l.luci) { // punti luce: fuori fuoco diventano dischi
       const R = Math.max(2, m.coc(l.dist) / 2);
-      for (const [lx, ly, r, g, b, e] of l.luci) {
+      for (const [x0, y0, r, g, b, e] of l.luci) {
+        const lx = centro[0] + (x0 - centro[0]) * k, ly = centro[1] + (y0 - centro[1]) * k;
         const q = e * 14 / (R * R + 6);
         for (let y = Math.max(0, Math.floor(ly - R)); y <= Math.min(H - 1, ly + R); y++)
           for (let x = Math.max(0, Math.floor(lx - R)); x <= Math.min(W - 1, lx + R); x++) {

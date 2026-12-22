@@ -1,6 +1,6 @@
 {
 const vista = document.getElementById('vista'), $ = s => vista.querySelector(s), CHIAVE = 'provino-v1';
-const VUOTO = { punti: 0, serie: 0, ultimo: '', fatte: {}, errori: [], partenza: null, mezzo: '', record: {}, delGiorno: null, muto: false };
+const VUOTO = { punti: 0, serie: 0, ultimo: '', fatte: {}, errori: [], partenza: null, mezzo: '', record: {}, delGiorno: null, muto: false, uscite: {} };
 let dati = { ...VUOTO }, turno = null;
 try { dati = { ...VUOTO, ...JSON.parse(localStorage.getItem(CHIAVE) || '{}') }; } catch { /* senza salvataggio si gioca lo stesso */ }
 const salva = () => { try { localStorage.setItem(CHIAVE, JSON.stringify(dati)); } catch { /* idem */ } };
@@ -38,8 +38,9 @@ const COPERTINE = { t1: 'bici', t2: 'cascata', d1: 'ritratto', d2: 'monti', e1: 
 function copertina(cv, id) {
   const n = COPERTINE[id];
   if (n === 'gesso') return illumina(cv, id === 'l1' ? { az: 50, el: 38, dim: 1 } : { az: -45, el: 30, dim: 4 });
+  const sc = SCENE[n] || SCENE[USCITE.find(u => u.id === id)?.scena || id];
   if (PANORAMI[n]) return inquadra(cv, PANORAMI[n], n === 'costa' ? { x: 640, y: 390, z: 900, r: 0 } : { x: 600, y: 440, z: 900, r: 0 });
-  cv.width = W; cv.height = H; const x = cv.getContext('2d'); SCENE[n].livelli.forEach(l => l.disegna(x));
+  cv.width = W; cv.height = H; const x = cv.getContext('2d'); sc.livelli.forEach(l => l.disegna(x));
 }
 
 const ordine = () => { const k = (dati.partenza || 0) * 3; return [...LEZIONI.slice(k), ...LEZIONI.slice(0, k)]; };
@@ -47,7 +48,7 @@ const prossima = () => ordine().find(l => !dati.fatte[l.id]);
 function mostra(html, fuoco) { vista.innerHTML = html; scrollTo(0, 0); $(fuoco)?.focus({ preventScroll: true }); }
 
 function casa() {
-  turno = null; const n = prossima(), nuovo = dati.partenza === null;
+  turno = null; uscite.lascia(); const n = prossima(), nuovo = dati.partenza === null;
   const serie = dati.ultimo === giorno(0) || dati.ultimo === giorno(1) ? dati.serie : 0;
   mostra(`<div class="home"><aside class="lato"><h1 tabindex="-1">Provino</h1>${rullo()}
   <p class="dice">${nuovo ? 'Sono Rullo. Un tutorial ti spiega l’errore. Io te lo faccio commettere, poi ti dico perché.' : n ? `Il prossimo fotogramma è cerchiato: ${n.nome.toLowerCase()}.` : 'Rullino finito. Ora riempi fuori il prossimo.'}</p>
@@ -58,7 +59,8 @@ function casa() {
   <p class="nota">I progressi restano in questo browser.</p></aside>
   <div class="foglio"><section class="incarichi"><div><h2>Incarichi</h2><p>Cinque clienti, tre pose ciascuno. Ogni giro è diverso.</p></div>
   <button class="btn giorno" data-inc="0">${dati.delGiorno?.data === giorno(0) ? `Oggi: ${dati.delGiorno.punti} su 150. Rigioca` : 'Giro del giorno, uguale per tutti'}</button>
-  <div class="gradi">${[1, 2, 3].map(l => `<button data-inc="${l}"><b>${LIVELLI[l].nome}</b><span>${LIVELLI[l].frase}</span><span>${dati.record[l] ? `Record ${dati.record[l]} su 150` : 'Mai giocato'}</span></button>`).join('')}</div></section>${UNITA.map(u => `<section class="striscia"><h2>${u.nome}</h2><p>${u.frase}</p><div class="pellicola">${u.lezioni.map(l => {
+  <div class="gradi">${[1, 2, 3].map(l => `<button data-inc="${l}"><b>${LIVELLI[l].nome}</b><span>${LIVELLI[l].frase}</span><span>${dati.record[l] ? `Record ${dati.record[l]} su 150` : 'Mai giocato'}</span></button>`).join('')}</div></section>
+  <section class="striscia"><h2>Uscite</h2><p>Esercizi mirati, poi dieci foto vere. Ne scegli tre e ricevi un voto da E a S.</p><div class="pellicola otto">${USCITE.map(u => { const f = dati.uscite[u.id]; return `<button class="foto ${f?.voto ? '' : 'neg'}" data-uscita="${u.id}"><span class="imm">${f?.foto ? `<img src="${f.foto}" alt="">` : `<canvas data-cop="${u.id}"></canvas>`}</span><span class="nome">${u.nome}</span><span class="voto">${f?.voto ? `Voto ${f.voto}, ${f.punti}` : f?.prep != null ? 'Pronto per uscire' : 'Da fare'}</span></button>`; }).join('')}</div></section>${UNITA.map(u => `<section class="striscia"><h2>${u.nome}</h2><p>${u.frase}</p><div class="pellicola">${u.lezioni.map(l => {
     const f = dati.fatte[l.id], qui = !nuovo && l === u.lezioni.find(q => q.id === n?.id);
     return `<button class="foto ${f ? '' : 'neg'}" data-apri="${l.id}"><span class="imm">${f?.foto ? `<img src="${f.foto}" alt="">` : l.missione ? '<span class="vuota"><svg viewBox="0 0 60 44" fill="none" stroke="#fff" stroke-width="4"><path d="M3 11h13l5-8h18l5 8h13v30H3z"/><circle cx="30" cy="25" r="9"/></svg></span>' : `<canvas data-cop="${l.id}"></canvas>`}</span>
     <span class="nome">${l.nome}</span><span class="voto">${f ? l.missione ? 'Foto tua' : ['', 'Riuscito', 'Buono', 'Perfetto'][f.stelle] : l.missione ? 'Con foto vera' : 'Da sviluppare'}</span>${qui ? '<svg class="matita" viewBox="0 0 300 210"><path d="M170 14C60 2 8 50 12 112c4 66 80 90 160 86 78-4 122-42 116-100C282 34 200 4 120 22"/></svg>' : ''}</button>`;
@@ -73,7 +75,7 @@ function apri(id) {
   turno = { id, coda: l.es.map((_, i) => `${id}:${i}`), i: 0, sbagliati: [], foto: '' }; esercizio();
 }
 
-const testata = (fatti, tot) => `<div class="cima"><button class="btn piano" data-fa="casa">Esci</button><div class="avanza" role="progressbar" aria-label="Avanzamento" aria-valuemin="0" aria-valuemax="${tot}" aria-valuenow="${fatti}">${Array.from({ length: tot }, (_, i) => `<i class="${i < fatti ? 'si' : ''}"></i>`).join('')}</div>${bottoneSuono()}</div>`;
+const testata = (fatti, tot) => !tot ? `<div class="cima"><button class="btn piano" data-fa="casa">Esci</button></div>` : `<div class="cima"><button class="btn piano" data-fa="casa">Esci</button><div class="avanza" role="progressbar" aria-label="Avanzamento" aria-valuemin="0" aria-valuemax="${tot}" aria-valuenow="${fatti}">${Array.from({ length: tot }, (_, i) => `<i class="${i < fatti ? 'si' : ''}"></i>`).join('')}</div>${bottoneSuono()}</div>`;
 const barre = isto => { const m = Math.max(...isto.slice(1, 63)) || 1; return isto.map(v => `<i style="height:${Math.min(100, v / m * 100)}%"></i>`).join(''); };
 
 const giri = {};
@@ -122,14 +124,17 @@ const LEVE = {
   quadro: [['z', 'Zoom', 360, 1100, 20, v => (1100 / v).toFixed(1).replace('.', ',') + '×'], ['r', 'Inclinazione', -10, 10, .5, v => String(v).replace('.', ',').replace('-', '−') + '°']],
   luce: [['az', 'Angolo', -180, 180, 5, v => Math.abs(v) + '°' + (v > 0 && v < 180 ? ' destra' : v < 0 && v > -180 ? ' sinistra' : '')], ['el', 'Altezza', -30, 80, 5, v => String(v).replace('-', '−') + '°'], ['dim', 'Sorgente', 0, 4, 1, v => ['Sole', 'Lampada', 'Ombrello', 'Softbox', 'Cielo coperto'][v]]]
 };
-const LIBERE = { S: ['t'], A: ['a', 'iso'], M: ['t', 'a', 'iso'] };
 
 function pratica(k, e) {
   const tipo = e.tipo, sc = tipo === 'scatto' && scenaDi(e); let s = { ...e.inizio }, attesa = 0, rifinisci = 0, falliti = 0, vivo = true, espone = false; const liv = e.livello || 1;
-  const libera = n => tipo !== 'scatto' || LIBERE[e.modo].includes(n);
+  const leve = [...LEVE[tipo]];
+  if (e.inizio.d != null) leve.unshift(['d', 'A fuoco a', 0, sc.distanze.length - 1, 1, v => distanza(sc.distanze[v])]);
+  if (e.inizio.f != null) leve.unshift(['f', 'Focale', ...sc.focali, 1, v => FOCALI[v] + ' mm']);
+  const auto = n => e.modo === 'A' && n === 't' || e.modo === 'S' && n !== 't' && n !== 'f' && n !== 'd';
+  const libera = n => tipo !== 'scatto' || libere(e).includes(n);
   $('#area').innerHTML = `<div class="macchina"><div class="mirino ${tipo === 'scatto' ? '' : 'trascina'}"><canvas ${tipo === 'scatto' ? 'role="img" aria-label="Mirino"' : `tabindex="0" role="application" aria-label="${tipo === 'luce' ? 'Volto di gesso: frecce per spostare la luce' : 'Scena: frecce per spostare l’inquadratura'}"`}></canvas>${tipo === 'quadro' ? '<div class="griglia"></div>' : ''}<div class="lampo"></div><span class="stato"></span></div>
   <div class="leve">${tipo === 'scatto' ? '<div class="isto" aria-hidden="true"></div><div class="espo"><p><span>Scura</span><span id="stop"></span><span>Chiara</span></p><div><i></i></div></div>' : ''}
-  ${LEVE[tipo].map(([n, nome, min, max, passo]) => libera(n) ? `<div class="leva"><label for="l-${n}">${nome}<output id="v-${n}"></output></label><div><button data-d="${n}" data-v="${-passo}" aria-label="${nome}: meno">−</button><input type="range" id="l-${n}" min="${min}" max="${max}" step="${passo}"><button data-d="${n}" data-v="${passo}" aria-label="${nome}: più">+</button></div></div>` : `<div class="leva auto"><label>${nome}, automatico<output id="v-${n}"></output></label></div>`).join('')}
+  ${leve.map(([n, nome, min, max, passo]) => libera(n) ? `<div class="leva"><label for="l-${n}">${nome}<output id="v-${n}"></output></label><div><button data-d="${n}" data-v="${-passo}" aria-label="${nome}: meno">−</button><input type="range" id="l-${n}" min="${min}" max="${max}" step="${passo}"><button data-d="${n}" data-v="${passo}" aria-label="${nome}: più">+</button></div></div>` : `<div class="leva auto"><label>${nome}, ${auto(n) ? 'automatico' : 'fisso'}<output id="v-${n}"></output></label></div>`).join('')}
   ${e.bersaglio ? '<div class="cliente"><p>Foto del cliente</p><canvas role="img" aria-label="Luce da ricostruire"></canvas></div>' : ''}
   ${tipo === 'luce' && !e.bersaglio ? '<svg class="pianta" viewBox="0 0 130 104" aria-hidden="true"><circle cx="65" cy="52" r="38" fill="none" stroke="#6b5d53" stroke-width="2" stroke-dasharray="4 5"/><circle cx="65" cy="52" r="12" fill="#fff"/><path d="M61 62l4 8 4-8z" fill="#fff"/><path d="M56 95h18v9H56z" fill="#fff"/><circle id="lamp" r="8" fill="#ffc915"/></svg>' : ''}
   <button class="btn rosso scatta" data-fa="scatta">Scatta</button></div></div><div class="tentativi" hidden><h3>I tuoi tentativi</h3><div class="pellicola"></div></div>`;
@@ -140,7 +145,7 @@ function pratica(k, e) {
     clearTimeout(rifinisci);
     if (!cv.isConnected) return;
     if (tipo === 'scatto') s = automatico(sc, s, e.modo);
-    for (const [n, , , , , f] of LEVE[tipo]) { $('#v-' + n).textContent = f(s[n]); const r = $('#l-' + n); if (r) { r.value = s[n]; r.setAttribute('aria-valuetext', f(s[n])); } }
+    for (const [n, , , , , f] of leve) { $('#v-' + n).textContent = f(s[n]); const r = $('#l-' + n); if (r) { r.value = s[n]; r.setAttribute('aria-valuetext', f(s[n])); } }
     if (tipo === 'scatto') {
       const m = scatta(cv, sc, s, { mirino: !finale, ottico: !finale && liv > 1 }), cieco = !finale && liv > 1; $('.isto').hidden = cieco; if (!cieco) $('.isto').innerHTML = barre(m.isto);
       $('.espo').hidden = liv === 3 && !finale;
@@ -174,7 +179,7 @@ function pratica(k, e) {
     setTimeout(() => { if (!cv.isConnected) return; espone = false; l.classList.remove('buio'); sviluppa(aiutato); }, Math.max(.1, t) * 1000);
   }
   const miniatura = (w, h) => { const m = document.createElement('canvas'); m.width = w; m.height = h; const z = Math.max(w / cv.width, h / cv.height); m.getContext('2d').drawImage(cv, (w - cv.width * z) / 2, (h - cv.height * z) / 2, cv.width * z, cv.height * z); return m.toDataURL('image/jpeg', .8); };
-  const etichetta = q => LEVE[tipo].map(([n, , , , , f]) => (n === 'iso' ? 'ISO ' : '') + f(q[n])).join(', ');
+  const etichetta = q => leve.map(([n, , , , , f]) => (n === 'iso' ? 'ISO ' : '') + f(q[n])).join(', ');
   function sviluppa(aiutato) {
     disegna(true);
     const c = controlla(e, s), ok = c.every(x => x.ok);
@@ -196,7 +201,7 @@ function pratica(k, e) {
   }
   turno.azioni = {
     scatta: () => prova(false), riprova: () => { cambia({}); $('.leve input')?.focus({ preventScroll: true }); $('.macchina').scrollIntoView({ block: 'nearest' }); },
-    aiuto: () => { s = { ...s, ...risolvi(e) }; prova(true); }, leva: (n, d) => { const L = LEVE[tipo].find(x => x[0] === n); cambia({ [n]: limita(s[n] + d, L[2], L[3]) }); }
+    aiuto: () => { s = { ...s, ...risolvi(e) }; prova(true); }, leva: (n, d) => { const L = leve.find(x => x[0] === n); cambia({ [n]: limita(s[n] + d, L[2], L[3]) }); }
   };
   disegna(false);
 }
@@ -207,11 +212,11 @@ function iniziaGiro(liv) {
 }
 function fineGiro(t) {
   const tot = t.esiti.reduce((a, x) => a + x.punti, 0), { liv, oggi } = t.giro, prima = dati.record[liv] || 0;
-  dati.punti += tot; giocato(); dati.record[liv] = Math.max(prima, tot);
+  const v = voto(Math.round(tot / 150 * 1000)); dati.punti += tot + (v === 'S' ? 100 : 0); giocato(); dati.record[liv] = Math.max(prima, tot);
   if (oggi && dati.delGiorno?.data !== oggi) dati.delGiorno = { data: oggi, punti: tot }; // conta solo il primo giro
   salva();
   const righe = t.esiti.map(x => x.pose ? '□'.repeat(x.pose - 1) + '■' : '□□□').join(' ');
-  mostra(`<div class="fine largo">${rullo(tot < 60 ? 'giu' : '')}<h2 tabindex="-1">${tot} punti su 150</h2><p class="dice">${tot > prima && prima ? `Nuovo record da ${LIVELLI[liv].nome.toLowerCase()}. Prima era ${prima}.` : tot === 150 ? 'Cinque clienti, cinque pose. Sali di livello.' : `${t.esiti.filter(x => x.pose).length} clienti soddisfatti su 5.`}</p>
+  mostra(`<div class="fine largo">${rullo(tot < 60 ? 'giu' : '')}<h2 tabindex="-1">Voto ${v}: ${tot} punti su 150</h2><p class="dice">${tot > prima && prima ? `Nuovo record da ${LIVELLI[liv].nome.toLowerCase()}. Prima era ${prima}.` : tot === 150 ? 'Cinque clienti, cinque pose: 100 punti di premio. Sali di livello.' : `${t.esiti.filter(x => x.pose).length} clienti soddisfatti su 5.`}</p>
   <div class="pellicola">${t.esiti.map(x => `<figure><img src="${x.foto}" alt=""><figcaption>${x.pose ? `${x.pose}ª posa, ${x.punti} punti` : 'Non consegnata'}</figcaption></figure>`).join('')}</div>
   <div class="az"><button class="btn" data-fa="casa">Torna al provino</button><button class="btn piano" data-inc="${liv}">Altri cinque clienti</button>${oggi ? '<button class="btn piano" id="copia">Copia il risultato</button>' : ''}</div></div>`, 'h2');
   if (oggi) $('#copia').onclick = async ev => { const b = ev.currentTarget; const testo = `Provino, giro del ${oggi.split('-').reverse().join('/')}: ${tot}/150\n${righe}`; try { await navigator.clipboard.writeText(testo); b.textContent = 'Copiato'; } catch { b.outerHTML = '<textarea id="testo" rows="2" readonly aria-label="Risultato da copiare"></textarea>'; $('#testo').value = testo; $('#testo').select(); } };
@@ -220,6 +225,10 @@ function fineGiro(t) {
 function fine() {
   const t = turno; let titolo, testo; turno = null;
   if (t.giro) return fineGiro(t);
+  if (t.uscita) {
+    const n = USCITE.find(u => u.id === t.uscita).es.length, d = dati.uscite[t.uscita] ||= {}; d.prep = Math.max(d.prep || 0, Math.round(100 * (n - t.sbagliati.length) / n)); giocato(); salva();
+    return uscite.apri(t.uscita, 2);
+  }
   if (t.ingresso) {
     const u = INGRESSO.findIndex(k => t.sbagliati.includes(k)); dati.partenza = Math.max(0, u);
     titolo = u < 0 ? 'Cinque su cinque' : `Parti da: ${UNITA[u].nome.toLowerCase()}`;
@@ -273,6 +282,9 @@ function missione(l) {
 vista.onclick = ev => {
   const b = ev.target.closest('button'); if (!b) return;
   if (b.dataset.apri) return apri(b.dataset.apri);
+  if (b.dataset.uscita) { if (dati.partenza === null) { dati.partenza = 0; salva(); } return uscite.apri(b.dataset.uscita); }
+  if (b.dataset.prep) { turno = { uscita: b.dataset.prep, coda: USCITE.find(u => u.id === b.dataset.prep).es.map((_, i) => `${b.dataset.prep}:${i}`), i: 0, sbagliati: [], foto: '' }; return esercizio(); }
+  if (b.dataset.scatto || b.dataset.giudice) return uscite.clic(b);
   if (b.dataset.inc) return iniziaGiro(+b.dataset.inc);
   if (b.dataset.d) return turno?.azioni?.leva(b.dataset.d, +b.dataset.v);
   const fa = b.dataset.fa;
@@ -285,6 +297,8 @@ vista.onclick = ev => {
   if (fa === 'avanti') { turno.i++; esercizio(); }
   if (['scatta', 'riprova', 'aiuto'].includes(fa)) turno?.azioni?.[fa]();
 };
+
+const uscite = schermateUscite({ vista, $, dati, salva, giocato, mostra, testata, SI, NO, suonaEsito });
 
 // Se la pagina si aggiorna a metà lezione, si riprende dallo stesso esercizio.
 const hot = window.claude?.hot, avvia = d => { if (d?.turno?.giro || d?.turno?.coda?.every(k => ESERCIZI[k])) { turno = d.turno; esercizio(); } else casa(); };

@@ -74,7 +74,9 @@ const ESERCIZI = Object.fromEntries(LEZIONI.flatMap(l => (l.es || []).map((e, i)
 // Uno scatto per unità: la prima che non riesce è il punto di partenza.
 const INGRESSO = ['t1:1', 'd1:2', 'e1:2', 'c1:0', 'l1:1'];
 
-const scenaDi = e => e.sc || (e.treppiede ? { ...SCENE[e.scena], treppiede: true } : SCENE[e.scena]);
+const scenaDi = e => e.sc || { ...SCENE[e.scena], ...(e.treppiede && { treppiede: true }), ...e.cambia };
+const LIBERE = { S: ['t'], A: ['a', 'iso'], M: ['t', 'a', 'iso'] };
+const libere = e => e.leve || LIBERE[e.modo];
 function controlla(e, s) {
   let arg;
   if (e.tipo === 'scatto') arg = [misura(scenaDi(e), automatico(scenaDi(e), s, e.modo))];
@@ -86,7 +88,11 @@ function controlla(e, s) {
 function risolvi(e) {
   if (e.bersaglio) return e.bersaglio;
   const prova = s => controlla(e, s).every(c => c.ok);
-  if (e.tipo === 'scatto') for (let iso = 0; iso < 8; iso++) for (let a = 0; a < 9; a++) for (let t = 0; t < 13; t++) if (prova({ a, t, iso })) return automatico(scenaDi(e), { a, t, iso }, e.modo);
+  if (e.tipo === 'scatto') {
+    const sc = scenaDi(e), v = (n, da, a) => !libere(e).includes(n) ? [e.inizio?.[n]] : Array.from({ length: a - da + 1 }, (_, i) => da + i);
+    for (const d of v('d', 0, sc.distanze?.length - 1)) for (const f of v('f', ...(sc.focali || [0, 0]))) for (const iso of v('iso', 0, 7)) for (const a of v('a', 0, 8)) for (const t of v('t', 0, 12))
+      if (prova({ a, t, iso, f, d })) return automatico(sc, { a, t, iso, f, d }, e.modo);
+  }
   if (e.tipo === 'luce') for (let dim = 0; dim < 5; dim++) for (let el = 45; el >= -20; el -= 5) for (let az = 0; az <= 180; az += 5) if (prova({ az, el, dim })) return { az, el, dim };
   if (e.tipo === 'quadro') for (const z of [e.inizio.z, 900, 700, 440]) for (let y = 300; y <= 620; y += 10) for (let x = 250; x <= 1000; x += 10) if (prova({ x, y, z, r: 0 })) return { x, y, z, r: 0 };
   return null;

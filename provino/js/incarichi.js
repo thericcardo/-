@@ -9,6 +9,7 @@ const SETA = ['Acqua setosa', m => m.soggetto >= 50, () => 'Si distinguono ancor
 const SCIA = ['Strada in scia', m => m.sciaSfondo >= 9, () => 'La strada è troppo ferma: allunga il tempo.'];
 const INSEGUITO = ['Bici riconoscibile', m => m.soggetto <= 2, () => 'Troppo lungo anche per un buon panning: accorcia il tempo.'];
 const LEGGIBILE = ['Città riconoscibile', m => m.sfondo <= 8, () => 'La città è una macchia: chiudi il diaframma.'];
+const SAGOMA = ['Sagoma e cielo saturo', m => m.stop <= -1 && m.stop >= -2, m => m.stop > -1 ? 'Serve più scura: da uno a due stop sotto la lettura.' : 'Troppo scura: anche il cielo si spegne.'];
 const MODELLI = [
   { scena: 'bici', ev: [11, 15], focali: [35, 50, 85], velocita: [5, 8, 12], testo: 'Una rivista di ciclismo vuole il corridore perfettamente fermo.', prove: [FERMO, MANO] },
   { scena: 'panning', ev: [10, 15], focali: [35, 50, 85], velocita: [5, 8, 12], testo: 'Il manifesto della gara deve far sentire la velocità.', prove: [SCIA, INSEGUITO] },
@@ -17,7 +18,12 @@ const MODELLI = [
   { scena: 'cascata', ev: [8, 12], focali: [24, 35], testo: 'Un centro benessere vuole acqua che sembri seta.', prove: [SETA] },
   { scena: 'cascata', ev: [9, 13], focali: [24, 35], testo: 'Un marchio di giacche impermeabili vuole contare le gocce.', prove: [GOCCE] },
   { scena: 'monti', ev: [10, 14], focali: [24, 35, 50], testo: 'L’ufficio del turismo vuole nitidi fiori e montagne.', prove: [TUTTO, MANO] },
-  { scena: 'palco', ev: [3, 7], focali: [35, 50, 85], testo: 'La band vuole il chitarrista nitido. Il flash è vietato.', prove: [FERMO, MANO] }];
+  { scena: 'palco', ev: [3, 7], focali: [35, 50, 85], testo: 'La band vuole il chitarrista nitido. Il flash è vietato.', prove: [FERMO, MANO] },
+  { scena: 'tramonto', ev: [10, 14], focali: [50, 85], testo: 'Una casa editrice vuole una copertina: ragazza in sagoma, mare sfocato.', prove: [['Mare sfocato', m => m.sfondo >= 10, () => 'L’orizzonte è troppo netto: apri il diaframma.'], MANO], espo: SAGOMA },
+  { scena: 'notte', ev: [4, 7], focali: [24, 35], testo: 'Il comune vuole la via di notte con le scie delle auto.', prove: [['Scie lunghe', m => m.soggetto >= 200, () => 'L’auto non ha ancora disegnato una scia: allunga il tempo.']] },
+  { scena: 'animali', ev: [9, 14], focali: [300, 400], testo: 'Una guida naturalistica vuole il pettirosso nitidissimo.', prove: [FERMO, MANO] },
+  { scena: 'macro', ev: [11, 15], focali: [100], testo: 'Un entomologo vuole nitidi la coccinella e tutto il fiore.', prove: [['Fiore nitido', m => m.coc(.315) <= 2.6, () => 'I petali escono di fuoco: chiudi il diaframma.'], MANO] },
+  { scena: 'cibo', ev: [7, 11], focali: [50], testo: 'Un ristorante vuole il piatto nitido e la sala che sfuma.', prove: [['Piatto nitido', m => m.coc(.66) <= 2, () => 'Il bordo dietro è morbido: chiudi un poco il diaframma.'], ['Sala sfumata', m => m.sfondo >= 7.5, () => 'La sala distrae: apri il diaframma.'], MANO] }];
 const luceDi = ev => ev >= 14 ? 'Pieno sole' : ev >= 12 ? 'Cielo velato' : ev >= 10 ? 'Ombra' : ev >= 8 ? 'Tramonto' : ev >= 5 ? 'Sera' : 'Quasi buio';
 const intero = (r, a, b) => a + Math.floor(r() * (b - a + 1)), scegli = (r, v) => v[Math.floor(r() * v.length)];
 
@@ -34,7 +40,7 @@ function incaricoScatto(r, liv, mod) {
     const sc = { ...b, ev, focale, fuoco, livelli: b.livelli.map(l => ({ ...l, dist: l.dist === b.fuoco ? fuoco : l.dist })) };
     if (mod.velocita) sc.velocita = scegli(r, mod.velocita);
     const k = intero(r, 0, 5), limite = [`ISO ${ISO[k]} o meno`, m => m.iso <= k, () => `Il cliente non accetta più di ISO ${ISO[k]}: cerca la luce nel tempo o nel diaframma.`];
-    const e = { tipo: 'scatto', modo: 'M', sc, testo: mod.testo, prove: [...mod.prove, ESPOSTA, limite], livello: liv, pose: POSE };
+    const e = { tipo: 'scatto', modo: 'M', sc, testo: mod.testo, prove: [...mod.prove, mod.espo || ESPOSTA, limite], livello: liv, pose: POSE };
     const n = soluzioni(e).length; if (n < min || n > max) continue;
     const a = limita(Math.round(ev / 2), 0, 8);
     e.nota = `${luceDi(ev)}, ${focale} mm, ${b.panning ? 'segui la bici in panning' : b.treppiede ? 'sul treppiede' : 'a mano libera'}. Massimo ISO ${ISO[k]}.` + (liv === 3 ? ` Lettura della luce: ${DIAFRAMMI[a]}, ${TEMPI[ev - 1 - a]}, ISO 100.` : '');

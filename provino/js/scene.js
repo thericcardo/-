@@ -120,6 +120,82 @@ function chitarra(x) {
 }
 const luciPalco = [[60, 40, 1, .3, .5, 5], [170, 30, 1, .8, .4, 5], [300, 24, 1, .85, .5, 5], [430, 30, .4, .5, 1, 5], [540, 40, .4, .5, 1, 5]];
 
+function tramonto(x) {
+  x.fillStyle = grad(x, 0, 235, '#3a3a78', '#a4517c', '#ef7b52', '#ffc46b'); x.fillRect(0, 0, W, 240);
+  for (let i = 0; i < 9; i++) cerchio(x, i % 2 ? 'rgba(255,150,110,.5)' : 'rgba(120,60,110,.45)', 60 + i * 66, 70 + (i * 53 % 90), 70 + (i * 31 % 50), 5 + i % 4);
+  cerchio(x, 'rgba(255,225,150,.25)', 400, 222, 16); cerchio(x, 'rgba(255,235,180,.4)', 400, 222, 7); cerchio(x, '#fffbe0', 400, 222, 2.7);
+  x.fillStyle = grad(x, 235, H, '#e98a5c', '#6d4470', '#2b2850'); x.fillRect(0, 235, W, 165);
+  const r = casuale(17);
+  for (let i = 0; i < 260; i++) { const y = 236 + r() * r() * 160, w = 2 + (y - 235) * .22; x.fillStyle = `rgba(255,215,140,${.75 - (y - 235) / 260})`; x.fillRect(400 + (r() - .5) * (10 + (y - 235) * .7) - w / 2, y, w, .6 + (y - 235) * .012); }
+  poli(x, '#5b3a63', [0, 236], [60, 224], [120, 229], [190, 236]);
+  poli(x, '#2a1a35', [406, 234], [419, 234], [417, 237], [408, 237]); poli(x, '#2a1a35', [412, 233], [412, 222], [418, 233]); poli(x, '#2a1a35', [411, 233], [411, 224], [407, 233]);
+}
+function ragazza(x) {
+  x.fillStyle = grad(x, 352, H, '#5a3c4a', '#33222f'); x.beginPath(); x.moveTo(0, 362); x.quadraticCurveTo(260, 340, 600, 372); x.lineTo(600, 400); x.lineTo(0, 400); x.fill();
+  const c = '#6b4350';
+  poli(x, '#7c4a55', [168, 232], [206, 232], [226, 318], [150, 322]); linea(x, c, 13, [180, 316], [177, 360]); linea(x, c, 13, [198, 316], [204, 360]);
+  poli(x, '#8b5560', [170, 176], [205, 176], [207, 240], [167, 240]); linea(x, c, 10, [203, 184], [232, 206], [254, 182]); linea(x, c, 10, [173, 184], [160, 214], [166, 240]);
+  linea(x, c, 11, [188, 165], [188, 180]); cerchio(x, c, 188, 150, 16, 19); riemp(x, '#4a2d3b', () => { x.moveTo(170, 152); x.bezierCurveTo(166, 120, 208, 122, 206, 146); x.bezierCurveTo(192, 140, 186, 160, 172, 196); x.bezierCurveTo(150, 190, 158, 170, 170, 152); });
+}
+function viaNotte(x) {
+  x.fillStyle = grad(x, 0, 260, '#0e1430', '#2b2f5e', '#6b4a6a'); x.fillRect(0, 0, W, H); const r = casuale(29);
+  [[-10, 40, 150, '#1b2145'], [135, 90, 95, '#262a55'], [365, 80, 105, '#232750'], [465, 25, 150, '#1b2145']].forEach(([X, Y, w, c]) => {
+    x.fillStyle = c; x.fillRect(X, Y, w, 260 - Y);
+    for (let a = 12; a < w - 14; a += 24) for (let b = Y + 14; b < 205; b += 26) { x.fillStyle = r() > .45 ? '#ffcf7a' : '#38406e'; x.fillRect(X + a, b, 13, 16); }
+    x.fillStyle = ['#ff5470', '#4fd0d8', '#ffb03a', '#b77bff'][w % 4]; x.fillRect(X + 8, 214, w - 16, 12); x.fillStyle = '#ffe2a6'; x.fillRect(X + 12, 230, w - 24, 26);
+  });
+  x.fillStyle = '#3c3d5c'; x.fillRect(0, 256, W, 14); x.fillStyle = grad(x, 270, H, '#2f3150', '#191a30'); x.fillRect(0, 270, W, 130);
+  for (let i = 0; i < 90; i++) { x.fillStyle = ['rgba(255,190,100,.16)', 'rgba(255,90,120,.14)', 'rgba(90,210,220,.13)'][i % 3]; x.fillRect(r() * W, 274 + r() * 115, 4 + r() * 12, 1.5 + r() * 20); }
+  for (const X of [120, 355, 580]) { x.fillStyle = '#12142a'; x.fillRect(X, 120, 5, 142); x.fillRect(X - 20, 118, 25, 5); }
+}
+const luciVia = [[102, 126, 1, .8, .45, 6], [337, 126, 1, .8, .45, 6], [562, 126, 1, .8, .45, 6], [240, 236, 1, .4, .3, 2], [290, 240, 1, .9, .6, 2]];
+function auto(x) {
+  riemp(x, '#e8b82e', () => { x.moveTo(170, 336); x.quadraticCurveTo(170, 306, 205, 304); x.lineTo(238, 276); x.quadraticCurveTo(300, 266, 340, 278); x.lineTo(372, 304); x.quadraticCurveTo(418, 308, 420, 338); });
+  poli(x, '#2b3b58', [222, 303], [245, 282], [288, 279], [288, 303]); poli(x, '#2b3b58', [296, 303], [296, 279], [334, 284], [354, 303]);
+  for (const X of [222, 368]) { cerchio(x, '#0c0c14', X, 338, 23); cerchio(x, '#a9adb8', X, 338, 11); }
+  cerchio(x, '#fffbe6', 412, 318, 10, 8); x.fillStyle = '#ff2b2b'; x.fillRect(168, 312, 12, 14); x.fillStyle = '#17130a'; x.fillRect(280, 262, 34, 10);
+}
+function bosco(x) {
+  x.fillStyle = grad(x, 0, H, '#9fc77a', '#4c8a4c', '#23523a'); x.fillRect(0, 0, W, H); const r = casuale(37);
+  for (let i = 0; i < 16; i++) { x.fillStyle = i % 2 ? '#3a5a3a' : '#5a6b43'; x.fillRect(r() * W, 0, 8 + r() * 22, H); }
+  for (let i = 0; i < 170; i++) cerchio(x, ['#2f6b3a', '#6da94f', '#b9d873', '#3f8545', '#e2e58a'][i % 5], r() * W, r() * H, 8 + r() * 20);
+}
+function pettirosso(x) {
+  linea(x, '#5a4030', 11, [120, 262], [300, 246], [480, 256]); linea(x, '#5a4030', 6, [390, 250], [440, 214]); cerchio(x, '#74a84a', 446, 208, 15, 7, -.6);
+  linea(x, '#6b4a30', 9, [262, 232], [218, 252]); linea(x, '#3b2a20', 2.5, [296, 232], [294, 248]); linea(x, '#3b2a20', 2.5, [308, 232], [308, 247]);
+  cerchio(x, '#8a6a4a', 292, 212, 36, 25, -.45); cerchio(x, '#f3e9da', 304, 222, 26, 16, -.3); cerchio(x, '#e8642a', 314, 203, 20, 20);
+  cerchio(x, '#8a6a4a', 312, 182, 19, 17); cerchio(x, '#e8642a', 321, 187, 13, 12); cerchio(x, '#14100c', 319, 179, 3.4); cerchio(x, '#fff', 320.2, 177.8, 1.1); poli(x, '#3a3028', [330, 181], [343, 185], [330, 188]);
+  linea(x, '#6e5238', 10, [272, 206], [252, 230]); for (let i = 0; i < 4; i++) linea(x, '#5a4129', 1.5, [276 - i * 6, 202 + i * 8], [262 - i * 5, 208 + i * 8]);
+}
+function prato(x) {
+  x.fillStyle = grad(x, 0, H, '#d7e88f', '#79b356', '#3a7a45'); x.fillRect(0, 0, W, H); const r = casuale(43);
+  for (let i = 0; i < 60; i++) linea(x, ['#4f9048', '#97c763', '#2f6b3a'][i % 3], 5 + r() * 8, [r() * W, H], [r() * W, r() * 260]);
+  for (let i = 0; i < 14; i++) cerchio(x, ['#ff86a8', '#fff', '#ffd84a'][i % 3], r() * W, 60 + r() * 250, 14 + r() * 14);
+}
+function petali(x) {
+  linea(x, '#3f7d3c', 15, [306, 260], [290, 402]);
+  for (let k = 0; k < 16; k++) { const a = k * .3927; cerchio(x, k % 2 ? '#fdf6ff' : '#e9dcf6', 300 + 122 * Math.cos(a), 215 + 98 * Math.sin(a), 68, 23, a); linea(x, '#cdb8e2', 2, [300 + 62 * Math.cos(a), 215 + 50 * Math.sin(a)], [300 + 165 * Math.cos(a), 215 + 133 * Math.sin(a)]); }
+}
+function coccinella(x) {
+  const r = casuale(47); cerchio(x, '#e8a412', 300, 215, 64, 53); for (let i = 0; i < 260; i++) { const a = i * 2.4, q = Math.sqrt(i / 260); cerchio(x, ['#ffd23c', '#c97f06', '#ffe87e'][i % 3], 300 + 61 * q * Math.cos(a), 215 + 50 * q * Math.sin(a), 2 + r() * 1.6); }
+  linea(x, '#111', 3, [276, 208], [262, 200]); linea(x, '#111', 3, [288, 224], [280, 238]); linea(x, '#111', 3, [322, 222], [330, 236]);
+  cerchio(x, '#111', 340, 193, 13, 12); cerchio(x, '#fff', 344, 187, 3); linea(x, '#111', 2, [348, 186], [359, 177]); linea(x, '#111', 2, [351, 192], [364, 190]);
+  cerchio(x, '#d81e16', 306, 200, 36, 27, -.15); linea(x, '#111', 3, [272, 206], [338, 194]); for (const [a, b] of [[290, 188], [312, 183], [328, 201], [308, 214], [286, 214]]) cerchio(x, '#111', a, b, 5.5); cerchio(x, 'rgba(255,255,255,.6)', 302, 184, 8, 3, -.2);
+}
+function tavola(x) {
+  x.fillStyle = '#b9cdd0'; x.fillRect(0, 0, W, 180); x.fillStyle = '#fdfbf0'; x.fillRect(40, 10, 150, 150); x.fillStyle = '#8aa5a8'; x.fillRect(112, 10, 6, 150); x.fillRect(40, 82, 150, 6);
+  x.fillStyle = grad(x, 170, H, '#a8683c', '#c98a55'); x.fillRect(0, 170, W, 230); for (let i = 0; i < 9; i++) linea(x, 'rgba(90,45,20,.3)', 2, [i * 80 - 60, 170], [i * 130 - 220, 400]);
+  x.fillStyle = '#3f7a6a'; x.fillRect(420, 70, 60, 120); x.fillRect(436, 36, 28, 40); cerchio(x, '#c8402c', 530, 172, 30); cerchio(x, '#d9583f', 566, 180, 24); cerchio(x, '#f0c64a', 330, 165, 24, 20);
+}
+function piatto(x, dietro) {
+  if (dietro) { cerchio(x, 'rgba(50,20,10,.35)', 306, 322, 210, 62); cerchio(x, '#f7f7f2', 300, 305, 208, 66); cerchio(x, '#dfe3df', 300, 304, 160, 46); for (let i = 0; i < 7; i++) cerchio(x, i % 2 ? '#e8c36a' : '#f2d588', 210 + i * 30, 272 - (i % 3) * 5, 28, 19, i); return; }
+  const r = casuale(53);
+  for (let i = 0; i < 46; i++) { x.strokeStyle = ['#f3d98a', '#e4bd5e', '#f9e6a8'][i % 3]; x.lineWidth = 5; x.beginPath(); x.ellipse(300 + (r() - .5) * 80, 288 + (r() - .5) * 26, 38 + r() * 50, 13 + r() * 17, r() * 3, 0, 4.5); x.stroke(); }
+  for (let i = 0; i < 26; i++) cerchio(x, ['#c9311d', '#e14a2b', '#a82415'][i % 3], 300 + (r() - .5) * 105, 263 + (r() - .5) * 27, 9 + r() * 9, 6 + r() * 5); cerchio(x, '#d8321f', 258, 280, 14, 13); cerchio(x, '#fff', 254, 275, 3);
+  for (const [a, b, q] of [[296, 236, -.7], [318, 240, .5], [306, 226, -1.5]]) { cerchio(x, '#3d8a3a', a, b, 19, 9, q); linea(x, '#79b85c', 1.5, [a - 12 * Math.cos(q), b - 12 * Math.sin(q)], [a + 12 * Math.cos(q), b + 12 * Math.sin(q)]); }
+}
+const piattoDietro = x => piatto(x, true), pasta = x => piatto(x, false);
+
 const base = { fuoco: 10, sfondo: 25, focale: 50, ev: 14 };
 const SCENE = {
   bici: { ...base, velocita: 8, livelli: [{ disegna: viale, dist: 25 }, { disegna: ciclista, dist: 10, mobile: true }] },
@@ -127,6 +203,11 @@ const SCENE = {
   ritratto: { ev: 8, focale: 85, fuoco: 2, sfondo: 20, livelli: [{ disegna: citta, dist: 20, luci: luciCitta }, { disegna: ritratto, dist: 2 }] },
   monti: { ev: 11, focale: 35, fuoco: .8, sfondo: 1000, livelli: [{ disegna: monti, dist: 1000 }, { disegna: fiori, dist: .8 }] },
   cascata: { ev: 10, focale: 35, fuoco: 8, sfondo: 9, velocita: 3, asse: 'y', treppiede: true, livelli: [{ disegna: rocce, dist: 9 }, { disegna: acqua, dist: 8, mobile: true }] },
+  tramonto: { ev: 12, focale: 35, base: 35, focali: [1, 6], centro: [406, 226], fuoco: 3, sfondo: 1e4, distanze: [1, 2, 3, 6, 15, 1e4], livelli: [{ disegna: tramonto, dist: 1e4 }, { disegna: ragazza, dist: 3 }] },
+  notte: { ev: 5, focale: 35, fuoco: 15, sfondo: 25, velocita: 12, treppiede: true, livelli: [{ disegna: viaNotte, dist: 25, luci: luciVia }, { disegna: auto, dist: 15, mobile: true }] },
+  animali: { ev: 11, focale: 400, base: 135, focali: [4, 7], centro: [300, 215], fuoco: 8, sfondo: 40, velocita: .15, distanze: [2, 4, 8, 15, 40], livelli: [{ disegna: bosco, dist: 40 }, { disegna: pettirosso, dist: 8, mobile: true }] },
+  macro: { ev: 12, focale: 100, fuoco: .3, sfondo: .9, distanze: [.2, .25, .3, .4, .9], livelli: [{ disegna: prato, dist: .9 }, { disegna: petali, dist: .315 }, { disegna: coccinella, dist: .3 }] },
+  cibo: { ev: 8, focale: 50, fuoco: .6, sfondo: 1.5, distanze: [.4, .5, .6, .9, 1.5], livelli: [{ disegna: tavola, dist: 1.5 }, { disegna: piattoDietro, dist: .66 }, { disegna: pasta, dist: .6 }] },
   palco: { ev: 5, focale: 50, fuoco: 4, sfondo: 9, velocita: .4, livelli: [{ disegna: palco, dist: 9, luci: luciPalco }, { disegna: chitarra, dist: 4, mobile: true }] }
 };
 

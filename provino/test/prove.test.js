@@ -1,8 +1,8 @@
 // node --test provino/test
 const { test } = require('node:test'), assert = require('node:assert'), fs = require('fs'), vm = require('vm'), path = require('path');
 const leggi = f => fs.readFileSync(path.join(__dirname, '../js', f), 'utf8');
-const T = vm.runInNewContext(['fotocamera.js', 'scene.js', 'gesso.js', 'exif.js', 'lezioni.js', 'incarichi.js'].map(leggi).join('\n') +
-  ';({ESERCIZI,INGRESSO,SCENE,scenaDi,errore,risolvi,controlla,leggiExif,LEZIONI,giroIncarichi,soluzioni,LIVELLI})', { Math, Date });
+const T = vm.runInNewContext(['fotocamera.js', 'scene.js', 'gesso.js', 'exif.js', 'lezioni.js', 'incarichi.js', 'uscite.js'].map(leggi).join('\n') +
+  ';({ESERCIZI,INGRESSO,SCENE,scenaDi,errore,risolvi,controlla,leggiExif,LEZIONI,giroIncarichi,soluzioni,LIVELLI,USCITE,voto,analizza,diverse,recente,tecnica,leggiGiudizio,punteggio,premio})', { Math, Date });
 
 for (const [k, e] of Object.entries(T.ESERCIZI)) test(`${k} ${e.testo}`, () => {
   if (e.prove) {
@@ -30,6 +30,28 @@ for (const liv of [1, 2, 3]) test(`incarichi, livello ${liv}: 60 giri risolvibil
 });
 test('il giro del giorno è uguale per tutti', () => {
   const f = s => JSON.stringify(T.giroIncarichi(s, 2)); assert.equal(f(20261222), f(20261222)); assert.notEqual(f(20261222), f(20261223));
+});
+
+test('voti: 200 punti a lettera, S solo a 1000', () => {
+  assert.equal([0, 199, 200, 400, 600, 800, 999, 1000].map(T.voto).join(''), 'EEDCBAAS'); assert(T.premio(1000) > T.premio(999) * 2);
+});
+const pieno = { criteri: Array(5).fill({ voto: 5, perche: 'x' }), foto: Array(3).fill({ bene: 'a', male: 'b', prossima: 'c' }), sintesi: 's' };
+test('punteggio: estremi raggiungibili e tetto senza Claude', () => {
+  const max = { prep: 100, distinte: 10, tecniche: [100, 100, 100] };
+  assert.equal(T.punteggio({ ...max, giudizio: T.leggiGiudizio(pieno) }).totale, 1000);
+  assert.equal(T.voto(T.punteggio({ ...max, si: 5 }).totale), 'B');
+  assert.equal(T.punteggio({ prep: 0, distinte: 0, tecniche: [0, 0, 0], si: 0 }).totale, 0);
+});
+test('giudizio malformato o fuori scala', () => {
+  for (const g of [null, {}, 'ciao', { ...pieno, criteri: [] }, { ...pieno, foto: [1] }, { ...pieno, criteri: Array(5).fill({ voto: 'boh' }) }]) assert.equal(T.leggiGiudizio(g), null);
+  assert.equal(T.leggiGiudizio({ ...pieno, criteri: Array(5).fill({ voto: 99 }) }).criteri[0].voto, 5);
+});
+test('foto doppie contano una volta', () => { const a = Array(768).fill(10), b = Array(768).fill(80); assert.equal(T.diverse([a, a, b, a]), 2); });
+test('analisi: bianca, nera e nitida', () => {
+  const w = 320, h = 240, img = f => { const d = new Uint8ClampedArray(w * h * 4); for (let i = 0; i < w * h; i++) d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = f(i % w, i / w | 0); return d; };
+  assert.equal(T.analizza(img(() => 255), w, h).punti.esposizione, 0); assert.equal(T.analizza(img(() => 0), w, h, true).punti.esposizione, 0);
+  assert.equal(T.analizza(img((x, y) => (x >> 3) + (y >> 3) & 1 ? 190 : 60), w, h).punti.nitidezza, 40);
+  assert.equal(T.analizza(img(x => 125 + 65 * Math.sin(x / 12)), w, h).punti.nitidezza, 0);
 });
 
 function jpeg(le) {

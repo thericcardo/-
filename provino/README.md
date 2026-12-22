@@ -13,10 +13,24 @@ Gioco per imparare la fotografia sbagliando: si scatta con una fotocamera simula
 | `js/exif.js` | lettura dei dati di scatto dai JPEG |
 | `js/lezioni.js` | testi, obiettivi e soluzioni: qui si aggiungono gli esercizi |
 | `js/incarichi.js` | incarichi generati, tre livelli, giro del giorno |
+| `js/uscite.js` | uscite: esercizi, analisi delle foto, punteggio da 0 a 1000 |
+| `js/uscite-ui.js` | caricamento, scelta delle tre foto, pagella |
 | `js/app.js` | schermate, progressi, ripasso, missioni |
+
+## Il voto delle uscite
+
+| Parte | Punti | Chi decide |
+|---|---|---|
+| Preparazione | 100 | esercizi riusciti al primo colpo |
+| Rullino | 100 | 10 per ogni foto davvero diversa |
+| Tecnica | 300 | misure su esposizione, nitidezza e dati di scatto |
+| Sguardo | 500 | Claude, oppure chi gioca (al massimo 290) |
+
+E, D, C, B e A valgono 200 punti ciascuna. S è solo 1000. Il giudizio di Claude funziona soltanto quando il gioco è aperto da claude.ai, con il consenso di chi gioca.
 
 ## Limiti
 
+- Le soglie di nitidezza ed esposizione sono tarate sulle scene del gioco, non su foto vere.
 - I progressi stanno nel browser: niente account né sincronizzazione.
 - Nelle missioni il gioco controlla solo i dati di scatto, che si possono alterare. La qualità la giudica chi gioca.
 - Le missioni accettano solo JPEG.
