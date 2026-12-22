@@ -79,8 +79,12 @@ const numeroGiorno = data => Math.round(Date.UTC(...data.split('-').map((x, i) =
 // L'ordine è fisso: ognuna torna dopo 24 giorni, con difetti e difficoltà diversi.
 function sfidaOcchio(data) {
   const n = numeroGiorno(data), blocco = Math.floor((n - numeroGiorno('2026-12-23')) / GIORNI_GIRO), nuove = blocco % 2 === 0;
-  const da = (nuove ? n - numeroGiorno('2026-12-23') - blocco * GIORNI_GIRO : n % GIORNI_GIRO) * GRADI_OCCHIO, r = dado(n * 7919), usati = {};
-  const foto = mescola(mescola((nuove ? FOTO_OCCHIO : FOTO).map(f => f.id), dado(104729)).slice(da, da + GRADI_OCCHIO), r);
+  const da = (nuove ? n - numeroGiorno('2026-12-23') - blocco * GIORNI_GIRO : n % GIORNI_GIRO) * GRADI_OCCHIO, r = dado(n * 7919);
+  return componi(mescola(mescola((nuove ? FOTO_OCCHIO : FOTO).map(f => f.id), dado(104729)).slice(da, da + GRADI_OCCHIO), r), r);
+}
+// Cinque foto, dalla più facile alla più difficile.
+function componi(foto, r) {
+  const usati = {};
   return foto.map((id, grado) => {
     const v = mescola(difettiDi(id), r), scelte = [], va = (a, b) => a !== b && !simili(a, b);
     // Due difetti e una terza risposta plausibile, che non si confondano fra loro. Prima quelli meno usati oggi.

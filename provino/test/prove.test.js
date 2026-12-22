@@ -1,8 +1,8 @@
 // node --test provino/test
 const { test } = require('node:test'), assert = require('node:assert'), fs = require('fs'), vm = require('vm'), path = require('path');
 const leggi = f => fs.readFileSync(path.join(__dirname, '../js', f), 'utf8');
-const T = vm.runInNewContext(['fotocamera.js', 'scene.js', 'gesso.js', 'exif.js', 'lezioni.js', 'grading.js', 'incarichi.js', 'uscite.js', 'leggere.js', 'occhio-foto.js', 'occhio.js'].map(leggi).join('\n') +
-  ';({ESERCIZI,INGRESSO,SCENE,scenaDi,errore,risolvi,controlla,leggiExif,LEZIONI,giroIncarichi,soluzioni,LIVELLI,USCITE,voto,analizza,diverse,recente,tecnica,leggiGiudizio,punteggio,premio,CRITERI,FOTO,SEZIONI,dentro,leggiRitaglio,richiestaSezione,richiesta,sfidaOcchio,difettiDi,DIFETTI,INDIZI,ESCLUSI,simili,puntiOcchio,andamento,puntoDebole,FOTO_OCCHIO,fotoOcchio,curva,tabella,sviluppaPixel,somma,NEUTRA,VOCI,RICETTE,UNITA})', { Math, Date });
+const T = vm.runInNewContext(['fotocamera.js', 'scene.js', 'gesso.js', 'exif.js', 'lezioni.js', 'grading.js', 'incarichi.js', 'uscite.js', 'leggere.js', 'occhio-foto.js', 'occhio.js', 'duello.js'].map(leggi).join('\n') +
+  ';({ESERCIZI,INGRESSO,SCENE,scenaDi,errore,risolvi,controlla,leggiExif,LEZIONI,giroIncarichi,soluzioni,LIVELLI,USCITE,voto,analizza,diverse,recente,tecnica,leggiGiudizio,punteggio,premio,CRITERI,FOTO,SEZIONI,dentro,leggiRitaglio,richiestaSezione,richiesta,sfidaOcchio,difettiDi,DIFETTI,INDIZI,ESCLUSI,simili,puntiOcchio,andamento,puntoDebole,sfidaDuello,scriviCodice,leggiCodice,apriCodice,verdetto,pulisciNome,finita,VERSIONE,FOTO_OCCHIO,fotoOcchio,curva,tabella,sviluppaPixel,somma,NEUTRA,VOCI,RICETTE,UNITA})', { Math, Date, TextEncoder, TextDecoder });
 
 for (const [k, e] of Object.entries(T.ESERCIZI)) test(`${k} ${e.testo}`, () => {
   if (e.prove) {
@@ -177,4 +177,34 @@ test('color grading: esercizi con dati coerenti', () => {
   }
   const d = es.filter(([, e]) => e.tipo === 'testo').map(([, e]) => e), piu = d.filter(e => e.opz[e.giusta].length === Math.max(...e.opz.map(o => o.length))).length;
   assert(piu <= d.length / 2, 'vince troppo spesso la più lunga: ' + piu); for (const i of [0, 1, 2]) assert(d.filter(e => e.giusta === i).length >= 2);
+});
+
+const perfetti = [[1, 1], [1, 1], [1, 1], [1, 1], [1, 1]], meta = [[1, 0], [0, 1], [1, 1], [0, 0], [1, 0]];
+test('sfida fra amici: stesso codice, stesse foto; ogni sfida è valida', () => {
+  for (let k = 1; k <= 400; k++) {
+    const seme = k * 151007 % 60466175 + 1, s = T.sfidaDuello(seme); assert.equal(JSON.stringify(s), JSON.stringify(T.sfidaDuello(seme))); assert.equal(new Set(s.map(e => e.id)).size, 5);
+    for (const e of s) { assert.equal(e.opz.filter(o => !o.difetto).length, 1); assert(e.chiedi >= 0 && e.chiedi !== e.giusta); assert.equal(new Set(e.cause).size, 3); for (const o of e.opz) assert(o.r.every(v => v >= -1e-9 && v <= 1 + 1e-9)); }
+  }
+});
+test('sfida fra amici: se cambiano foto o difetti va aumentata VERSIONE', () => {
+  const impronta = require('node:crypto').createHash('sha256').update(JSON.stringify([1, 2024, 777777, 60466175].map(T.sfidaDuello))).digest('hex').slice(0, 12);
+  assert.equal(`${T.VERSIONE}:${impronta}`, '1:68be8c9f497b', 'le stesse sfide darebbero foto diverse: aumenta VERSIONE e aggiorna questa riga');
+});
+test('sfida fra amici: il codice va e torna, anche dentro un messaggio', () => {
+  for (const nome of ['', 'Zoë', 'Anna Maria 2', '山田太郎', 'Лена']) for (const esiti of [perfetti, meta, perfetti.map(() => [0, 0])]) for (const seme of [1, 35, 60466175]) for (const tipo of ['s', 'r']) {
+    const c = T.scriviCodice({ tipo, seme, esiti, nome }), l = T.leggiCodice(`Ti sfido!\n${c}\nInviato dal telefono`);
+    assert.deepEqual(JSON.parse(JSON.stringify(l)), { tipo, seme, nome, esiti }); assert.equal(T.leggiCodice(` ${c.toLowerCase()}. `).seme, seme);
+  }
+  const c = T.scriviCodice({ tipo: 's', seme: 12345, esiti: meta, nome: 'Ugo' });
+  for (let i = 0; i < c.length; i++) { const x = c[i] === '7' ? '8' : '7'; assert(T.leggiCodice(c.slice(0, i) + x + c.slice(i + 1)).errore, 'errore non visto alla lettera ' + i); assert(T.leggiCodice(c.slice(0, i)).errore); }
+  assert(T.leggiCodice('').errore && T.leggiCodice('ciao').errore); assert(!/[<>&"']/.test(T.pulisciNome('<img src=x onerror="a">')));
+});
+test('sfida fra amici: giro completo fra due persone e in gruppo', () => {
+  const anna = {}, ugo = {}; anna[99] = { tipo: 's', nome: 'Anna', esiti: meta, rivali: [] };
+  const invio = T.scriviCodice({ ...anna[99], seme: 99 }); assert(T.apriCodice(anna, invio).errore, 'il proprio codice non si gioca');
+  const { invito } = T.apriCodice(ugo, invio); assert.equal(invito.nome, 'Anna'); ugo[99] = { tipo: 'r', nome: 'Ugo', esiti: perfetti, rivali: [{ nome: invito.nome, esiti: invito.esiti }] };
+  assert.equal(T.verdetto(ugo[99]), 'Hai vinto 100 a 50'); const risposta = T.scriviCodice({ ...ugo[99], seme: 99 });
+  assert(T.apriCodice(ugo, risposta).errore); assert.equal(T.apriCodice(anna, risposta).seme, 99); T.apriCodice(anna, risposta); assert.equal(anna[99].rivali.length, 1); assert.equal(T.verdetto(anna[99]), 'Hai perso 50 a 100');
+  T.apriCodice(anna, T.scriviCodice({ tipo: 'r', seme: 99, esiti: meta, nome: 'Anna' })); assert.equal(anna[99].rivali.length, 2); assert.equal(T.verdetto(anna[99]), 'Sei 2° su 3, a pari merito');
+  assert.equal(T.apriCodice(ugo, invio).seme, 99); assert.equal(ugo[99].rivali.length, 1);
 });

@@ -42,6 +42,11 @@ canvas{display:block;width:100%}
 .incarichi h2{font-size:34px;font-weight:800}.incarichi .giorno{background:var(--giallo);color:var(--nero)}.incarichi .giorno:hover{background:#ffdb5e}.incarichi :focus-visible{outline-color:#fff}
 .occhio{background:var(--nero);color:#fff;margin:-26px -26px 0;padding:24px 26px 26px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px 24px;align-items:center}.occhio+.incarichi{margin-top:-26px}
 .occhio h2{font-size:34px;font-weight:800}.occhio .giorno{background:var(--giallo);color:var(--nero)}.occhio .giorno:hover{background:#ffdb5e}.occhio :focus-visible{outline-color:#fff}
+/* Sfida fra amici */
+.pulsanti{display:grid;gap:10px}.occhio .piano{border-color:#fff;color:#fff;background:none}.occhio .piano:hover{background:#ffffff24}
+.modulo input[type=text]{font:inherit;width:100%;max-width:320px;min-height:48px;padding:8px 12px;border:2px solid var(--nero);border-radius:8px;background:#fff;color:var(--nero)}.modulo .male:empty{display:none}.modulo label+*{margin-top:-10px}
+.duelli .scelta b,.duelli .scelta span{display:block;color:inherit}.az.quattro .btn{flex-basis:40%}.punti{border-collapse:collapse;font-size:18px;background:#fff;max-width:640px;width:100%}.punti th,.punti td{padding:8px 10px;text-align:center;border-bottom:1px solid #17120f33}.punti tbody th,.punti th:first-child{text-align:left}
+.solo-voce{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .sette{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;max-width:520px;text-align:center;font-size:14px;line-height:1.3}.occhio .sette{grid-column:1/-1}.sette b{display:block;font-size:17px}
 .sette .col{display:flex;align-items:flex-end;height:44px;background:#ffffff2e;margin:3px 0}.fine .sette .col{background:#fff}.sette i{flex:1;background:var(--giallo)}.fine .sette i{background:var(--rosso)}
 .tris.scelte{grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr))}.tris.alte.scelte{grid-template-columns:repeat(3,minmax(0,1fr))}.tris .scelta:disabled canvas{opacity:1}.tris .sotto{box-shadow:0 0 0 5px var(--giallo)}.domanda{font-size:25px;font-weight:800;margin-top:28px}.cause.scelte{margin-top:14px}

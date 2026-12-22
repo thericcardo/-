@@ -1,6 +1,6 @@
 {
 const vista = document.getElementById('vista'), $ = s => vista.querySelector(s), CHIAVE = 'provino-v1';
-const VUOTO = { punti: 0, serie: 0, ultimo: '', fatte: {}, errori: [], partenza: null, mezzo: '', record: {}, delGiorno: null, muto: false, uscite: {}, lette: {}, sez: {}, occhio: {}, difetti: {}, occhioOra: null };
+const VUOTO = { punti: 0, serie: 0, ultimo: '', fatte: {}, errori: [], partenza: null, mezzo: '', record: {}, delGiorno: null, muto: false, uscite: {}, lette: {}, sez: {}, occhio: {}, difetti: {}, occhioOra: null, duelli: {}, nome: '' };
 let dati = { ...VUOTO }, turno = null;
 try { dati = { ...VUOTO, ...JSON.parse(localStorage.getItem(CHIAVE) || '{}') }; } catch { /* senza salvataggio si gioca lo stesso */ }
 dati.errori = dati.errori.filter(k => ESERCIZI[k]); // via gli esercizi tolti da una versione all'altra
@@ -81,7 +81,7 @@ function settimana(oggi) {
 function riquadroOcchio() {
   const oggi = giorno(0), p = dati.occhio[oggi], ora = dati.occhioOra?.data === oggi && dati.occhioOra.esiti.length ? dati.occhioOra.esiti.filter(x => x.length > 1).length + 1 : 0;
   return `<section class="occhio"><div><h2>L’occhio</h2><p>${p != null ? 'Fatta. Domani ne trovi altre cinque.' : 'Cinque foto al giorno, uguali per tutti. Due versioni su tre le ho rovinate: trova quella buona e di’ che cosa non va nelle altre.'}</p></div>
-  <button class="btn giorno" data-fa="occhio">${p != null ? `Oggi: ${p} su 100` : ora ? `Riprendi dalla ${ora}ª foto` : 'Gioca la sfida di oggi'}</button>${Object.keys(dati.occhio).length ? settimana(oggi) : ''}</section>`;
+  <div class="pulsanti"><button class="btn giorno" data-fa="occhio">${p != null ? `Oggi: ${p} su 100` : ora ? `Riprendi dalla ${ora}ª foto` : 'Gioca la sfida di oggi'}</button><button class="btn piano" data-fa="amici">Sfida un amico</button></div>${Object.keys(dati.occhio).length ? settimana(oggi) : ''}</section>`;
 }
 function disegnaVersione(c, im, o) {
   const [x, y, a, b] = o.r, W = im.naturalWidth, H = im.naturalHeight, w = c.width = Math.round(W * a), h = c.height = Math.round(H * b), q = c.getContext('2d');
@@ -97,10 +97,10 @@ function sfida() {
   salva(); domandaOcchio();
 }
 // Ogni risposta si salva subito: uscire e rientrare non dà un secondo tentativo.
-function domandaOcchio() {
-  const ora = dati.occhioOra, giro = sfidaOcchio(ora.data), i = ora.esiti.findIndex(x => x.length < 2), n = i < 0 ? ora.esiti.length : i;
-  if (n >= giro.length) return fineSfida(ora.data);
-  const e = giro[n], f = fotoOcchio(e.id); turno = { occhio: true };
+function domandaOcchio(ora = dati.occhioOra, giro = sfidaOcchio(ora.data), duello = 0) {
+  const i = ora.esiti.findIndex(x => x.length < 2), n = i < 0 ? ora.esiti.length : i;
+  if (n >= giro.length) return duello ? duelli.gioca(duello) : fineSfida(ora.data);
+  const e = giro[n], f = fotoOcchio(e.id); turno = duello ? { duello } : { occhio: true };
   mostra(`<div class="gioco">${testata(n, giro.length)}<div class="corpo"><h2 tabindex="-1">Quale tieni?</h2><p class="spiega">Foto ${n + 1} di ${giro.length}. Una versione è buona, le altre due le ho rovinate io${n ? n > 2 ? ', e di poco' : '' : ': qui si vede bene, poi sempre meno'}.</p>
   <div class="scelte foto2 tris">${e.opz.map((_, k) => `<button class="scelta" data-i="${k}"><canvas></canvas><span>Foto ${'ABC'[k]}</span></button>`).join('')}</div><div id="perche"></div></div><div id="esito" aria-live="polite"></div></div>`, 'h2');
   const im = new Image(), carte = [...vista.querySelectorAll('.tris .scelta')];
@@ -113,10 +113,10 @@ function domandaOcchio() {
     $('.domanda').focus({ preventScroll: true }); $('#perche').scrollIntoView({ block: 'nearest' });
     $('.cause').onclick = ev => {
       const b = ev.target.closest('.scelta'); if (!b || b.disabled) return; const bene = b.dataset.k === causa;
-      ora.esiti[n] = [ok ? 1 : 0, bene ? 1 : 0]; const c = dati.difetti[causa] ||= [0, 0]; c[0] += bene ? 1 : 0; c[1]++; if (n === giro.length - 1) registraOcchio(ora); salva(); suonaEsito(bene);
+      ora.esiti[n] = [ok ? 1 : 0, bene ? 1 : 0]; const c = dati.difetti[causa] ||= [0, 0]; c[0] += bene ? 1 : 0; c[1]++; if (n === giro.length - 1) duello ? giocato() : registraOcchio(ora); salva(); suonaEsito(bene);
       vista.querySelectorAll('.cause .scelta').forEach(x => { x.disabled = true; if (x.dataset.k === causa) x.classList.add('giusta'); }); if (!bene) b.classList.add('sbagliata');
       e.opz.forEach((o, k) => { carte[k].querySelector('span').textContent = `Foto ${'ABC'[k]}: ${o.difetto ? DIFETTI[o.difetto].nome.replace(/^./, l => l.toLowerCase()) : 'quella buona'}`; });
-      esito(bene, `${DIFETTI[causa].nome}${bene ? '' : ': era questo'}. ${puntiOcchio([ora.esiti[n]])} punti su 20`, `<p>${DIFETTI[causa].perche}</p><p class="nota">${f.nome}. ${f.credito}</p>`, '<button class="btn" data-fa="occhio">Avanti</button>');
+      esito(bene, `${DIFETTI[causa].nome}${bene ? '' : ': era questo'}. ${puntiOcchio([ora.esiti[n]])} punti su 20`, `<p>${DIFETTI[causa].perche}</p><p class="nota">${f.nome}. ${f.credito}</p>`, `<button class="btn" ${duello ? `data-duello="${duello}"` : 'data-fa="occhio"'}>Avanti</button>`);
     };
   };
   if (ora.esiti[n]) return perche(ora.scelta);
@@ -399,11 +399,16 @@ vista.onclick = ev => {
   if (b.dataset.uscita) { if (dati.partenza === null) { dati.partenza = 0; salva(); } return uscite.apri(b.dataset.uscita); }
   if (b.dataset.prep) { turno = { uscita: b.dataset.prep, coda: USCITE.find(u => u.id === b.dataset.prep).es.map((_, i) => `${b.dataset.prep}:${i}`), i: 0, sbagliati: [], foto: '' }; return esercizio(); }
   if (b.dataset.scatto || b.dataset.giudice) return uscite.clic(b);
+  if (b.dataset.duello) return duelli.gioca(b.dataset.duello);
   if (b.dataset.inc) return iniziaGiro(+b.dataset.inc);
   if (b.dataset.d) return turno?.azioni?.leva(b.dataset.d, +b.dataset.v);
   const fa = b.dataset.fa;
   if (fa === 'casa') casa();
   if (fa === 'occhio') sfida();
+  if (fa === 'amici') { if (dati.partenza === null) { dati.partenza = 0; salva(); } turno = null; duelli.elenco(); }
+  if (fa === 'nuova-sfida') duelli.nuova();
+  if (fa === 'accetta') duelli.accetta();
+  if (fa === 'codice') duelli.codice();
   if (fa === 'zero') { dati.partenza = 0; salva(); casa(); }
   if (fa === 'ingresso') { turno = { ingresso: true, coda: [...INGRESSO], i: 0, sbagliati: [], foto: '' }; esercizio(); }
   if (fa === 'ripasso') { turno = { ripasso: true, coda: dati.errori.slice(0, 5), i: 0, sbagliati: [], foto: '' }; esercizio(); }
@@ -414,10 +419,11 @@ vista.onclick = ev => {
 };
 
 const grading = schermateGrading({ $, dati, salva, giocato, mostra, testata, segna, esito, casa, SI, NO, AVANTI, imposta: (x, nuovo) => { turno = nuovo ? x : Object.assign(turno, x); } });
+const duelli = schermateDuello({ $, vista, dati, salva, mostra, testata, copia, domanda: domandaOcchio });
 const uscite = schermateUscite({ vista, $, dati, salva, giocato, mostra, testata, SI, NO, suonaEsito });
 
 // Se la pagina si aggiorna a metà lezione, si riprende dallo stesso esercizio.
-const hot = window.claude?.hot, avvia = d => { if (d?.turno?.occhio) sfida(); else if (d?.turno?.giro || d?.turno?.coda?.every(k => ESERCIZI[k]) && d.turno.coda) { turno = d.turno; esercizio(); } else casa(); };
+const hot = window.claude?.hot, avvia = d => { if (d?.turno?.occhio) sfida(); else if (d?.turno?.duello) duelli.gioca(d.turno.duello); else if (d?.turno?.giro || d?.turno?.coda?.every(k => ESERCIZI[k]) && d.turno.coda) { turno = d.turno; esercizio(); } else casa(); };
 hot?.snapshot(() => ({ turno: turno && { ...turno, azioni: undefined } }));
 hot?.ready ? hot.ready(avvia) : avvia(hot?.data);
 }
