@@ -37,6 +37,8 @@ const ESCLUSI = {
   grotta: ['calda', 'fredda', 'satura'], arancia: ['calda', 'fredda', 'satura'], maggiolino: ['chiara', 'calda'], ombre: ['chiara', 'fredda', 'satura'], paracadute: ['fredda', 'satura'], eclissi: ['chiara', 'fredda'],
   terra: ['fredda', 'satura'], delta: ['fredda', 'satura'], ponteblu: ['fredda', 'satura'], torrazzo: ['chiara'], arco: ['chiara'], strisce: ['chiara', 'calda'], kitty: ['satura'], stagno: ['chiara'], telefono: ['calda', 'satura']
 };
+for (const f of FOTO_OCCHIO) { INDIZI[f.id] = { s: f.s, d: f.d }; ESCLUSI[f.id] = f.esclusi; }
+const fotoOcchio = id => FOTO_OCCHIO.find(f => f.id === id) || { ...FOTO.find(f => f.id === id), file: id };
 const dado = seme => () => { seme = seme + 0x6D2B79F5 | 0; let t = Math.imul(seme ^ seme >>> 15, 1 | seme); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const mescola = (v, r) => { v = [...v]; for (let i = v.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [v[i], v[j]] = [v[j], v[i]]; } return v; };
 
@@ -73,10 +75,12 @@ function versione(id, difetto, grado, r) {
   return v;
 }
 const numeroGiorno = data => Math.round(Date.UTC(...data.split('-').map((x, i) => i === 1 ? x - 1 : +x)) / 864e5);
-// Le 60 foto girano sempre nello stesso ordine: ognuna torna dopo 12 giorni, con difetti e difficoltà diversi.
+// Dal 23/12/2026: 12 giorni con le foto della sfida, poi 12 con quelle di "Leggere le foto".
+// L'ordine è fisso: ognuna torna dopo 24 giorni, con difetti e difficoltà diversi.
 function sfidaOcchio(data) {
-  const n = numeroGiorno(data), da = n % GIORNI_GIRO * GRADI_OCCHIO, r = dado(n * 7919), usati = {};
-  const foto = mescola(mescola(FOTO.map(f => f.id), dado(104729)).slice(da, da + GRADI_OCCHIO), r);
+  const n = numeroGiorno(data), blocco = Math.floor((n - numeroGiorno('2026-12-23')) / GIORNI_GIRO), nuove = blocco % 2 === 0;
+  const da = (nuove ? n - numeroGiorno('2026-12-23') - blocco * GIORNI_GIRO : n % GIORNI_GIRO) * GRADI_OCCHIO, r = dado(n * 7919), usati = {};
+  const foto = mescola(mescola((nuove ? FOTO_OCCHIO : FOTO).map(f => f.id), dado(104729)).slice(da, da + GRADI_OCCHIO), r);
   return foto.map((id, grado) => {
     const v = mescola(difettiDi(id), r), scelte = [], va = (a, b) => a !== b && !simili(a, b);
     // Due difetti e una terza risposta plausibile, che non si confondano fra loro. Prima quelli meno usati oggi.

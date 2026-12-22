@@ -14,9 +14,10 @@ Gioco per imparare la fotografia sbagliando: si scatta con una fotocamera simula
 | `js/lezioni.js` | testi, obiettivi e soluzioni: qui si aggiungono gli esercizi |
 | `js/incarichi.js` | incarichi generati, tre livelli, giro del giorno |
 | `js/leggere.js` | 60 foto vere divise in 5 temi: esercizi, analisi, crediti |
+| `js/occhio-foto.js` | le 60 foto usate solo nella sfida: titolo, autore, pagina d'origine, soggetto |
 | `js/grading.js` | color grading: curve, ricette, esercizi, laboratorio |
 | `js/occhio.js` | la sfida del giorno: rovina apposta due versioni su tre, con difetti noti |
-| `foto/` | le 60 foto: Art Institute of Chicago, Cleveland Museum of Art e Skitterphoto (CC0), NASA |
+| `foto/` | le 60 foto da leggere e, in `foto/occhio/`, le 60 della sfida (Skitterphoto, CC0). Fonti delle prime: Art Institute of Chicago, Cleveland Museum of Art e Skitterphoto (CC0), NASA |
 | `js/uscite.js` | uscite: esercizi, analisi delle foto, punteggio da 0 a 1000 |
 | `js/uscite-ui.js` | caricamento, scelta delle tre foto, pagella |
 | `js/app.js` | schermate, progressi, ripasso, missioni |
@@ -38,7 +39,7 @@ E, D, C, B e A valgono 200 punti ciascuna. S è solo 1000. Il giudizio di Claude
 
 Cinque foto al giorno, uguali per tutti, un solo tentativo. Per ogni foto si sceglie la versione buona fra tre (10 punti) e si dice che cosa non va in un'altra (10 punti). I difetti li aggiunge il gioco, sempre più lievi dalla prima alla quinta foto. Il gioco confronta la media degli ultimi 7 giorni con quella dei 7 precedenti.
 
-Le foto sono le 60 di "Leggere le foto": ognuna torna dopo 12 giorni con altri difetti. Per aggiungerne, vedi `INDIZI` ed `ESCLUSI`.
+Le foto sono 120: 60 usate solo qui (`js/occhio-foto.js`, `foto/occhio/`) e le 60 di "Leggere le foto". I due gruppi si alternano ogni 12 giorni, quindi ognuna torna dopo 24 giorni con altri difetti. Se cambia il numero di foto va cambiato anche `GIORNI_GIRO`.
 
 ## Color grading
 

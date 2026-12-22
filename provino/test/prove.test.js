@@ -1,8 +1,8 @@
 // node --test provino/test
 const { test } = require('node:test'), assert = require('node:assert'), fs = require('fs'), vm = require('vm'), path = require('path');
 const leggi = f => fs.readFileSync(path.join(__dirname, '../js', f), 'utf8');
-const T = vm.runInNewContext(['fotocamera.js', 'scene.js', 'gesso.js', 'exif.js', 'lezioni.js', 'grading.js', 'incarichi.js', 'uscite.js', 'leggere.js', 'occhio.js'].map(leggi).join('\n') +
-  ';({ESERCIZI,INGRESSO,SCENE,scenaDi,errore,risolvi,controlla,leggiExif,LEZIONI,giroIncarichi,soluzioni,LIVELLI,USCITE,voto,analizza,diverse,recente,tecnica,leggiGiudizio,punteggio,premio,CRITERI,FOTO,SEZIONI,dentro,leggiRitaglio,richiestaSezione,richiesta,sfidaOcchio,difettiDi,DIFETTI,INDIZI,ESCLUSI,simili,puntiOcchio,andamento,puntoDebole,curva,tabella,sviluppaPixel,somma,NEUTRA,VOCI,RICETTE,UNITA})', { Math, Date });
+const T = vm.runInNewContext(['fotocamera.js', 'scene.js', 'gesso.js', 'exif.js', 'lezioni.js', 'grading.js', 'incarichi.js', 'uscite.js', 'leggere.js', 'occhio-foto.js', 'occhio.js'].map(leggi).join('\n') +
+  ';({ESERCIZI,INGRESSO,SCENE,scenaDi,errore,risolvi,controlla,leggiExif,LEZIONI,giroIncarichi,soluzioni,LIVELLI,USCITE,voto,analizza,diverse,recente,tecnica,leggiGiudizio,punteggio,premio,CRITERI,FOTO,SEZIONI,dentro,leggiRitaglio,richiestaSezione,richiesta,sfidaOcchio,difettiDi,DIFETTI,INDIZI,ESCLUSI,simili,puntiOcchio,andamento,puntoDebole,FOTO_OCCHIO,fotoOcchio,curva,tabella,sviluppaPixel,somma,NEUTRA,VOCI,RICETTE,UNITA})', { Math, Date });
 
 for (const [k, e] of Object.entries(T.ESERCIZI)) test(`${k} ${e.testo}`, () => {
   if (e.prove) {
@@ -121,14 +121,15 @@ test('le domande sulle foto non si indovinano dalla forma', () => {
 });
 
 const giorni = Array.from({ length: 400 }, (_, i) => new Date(Date.UTC(2026, 11, 22 + i)).toISOString().slice(0, 10));
-test('L’occhio: 400 giorni validi, uguali per tutti, foto ripetute solo dopo 12 giorni', () => {
-  for (const f of T.FOTO) for (const g of [f.id]) assert(T.difettiDi(g).length >= 3, g);
-  for (const id of [...Object.keys(T.INDIZI), ...Object.keys(T.ESCLUSI)]) assert(T.FOTO.some(f => f.id === id), id);
+test('L’occhio: 400 giorni validi, uguali per tutti, foto ripetute solo dopo 24 giorni', () => {
+  assert.equal(T.FOTO_OCCHIO.length, 60); const tutte = [...T.FOTO, ...T.FOTO_OCCHIO].map(f => f.id); assert.equal(new Set(tutte).size, 120);
+  for (const g of tutte) { assert(T.difettiDi(g).length >= 3, g); const f = T.fotoOcchio(g); assert(f.nome && /CC0|NASA|pubblico/i.test(f.credito), g + ' ' + f.credito); assert(fs.existsSync(path.join(__dirname, '../foto', f.file + '.jpg')), g); }
+  for (const id of [...Object.keys(T.INDIZI), ...Object.keys(T.ESCLUSI)]) assert(tutte.includes(id), id);
   const visti = {};
   giorni.forEach((g, i) => {
     const s = T.sfidaOcchio(g); assert.equal(JSON.stringify(s), JSON.stringify(T.sfidaOcchio(g))); assert.equal(s.length, 5);
     for (const e of s) {
-      if (visti[e.id] != null) assert.equal(i - visti[e.id], 12, `${e.id} torna troppo presto`); visti[e.id] = i;
+      if (visti[e.id] != null) assert.equal(i - visti[e.id], 24, `${e.id} torna troppo presto`); visti[e.id] = i;
       assert.equal(e.opz.length, 3); assert.equal(e.opz.filter(o => !o.difetto).length, 1); assert.equal(e.opz[e.giusta].difetto, '');
       assert(e.chiedi >= 0 && e.chiedi !== e.giusta); assert.equal(new Set(e.cause).size, 3);
       for (const c of e.cause) { assert(T.DIFETTI[c]); for (const d of e.cause) assert(!(c !== d && T.simili(c, d)), `${e.id}: ${c} e ${d} si confondono`); }

@@ -100,12 +100,12 @@ function sfida() {
 function domandaOcchio() {
   const ora = dati.occhioOra, giro = sfidaOcchio(ora.data), i = ora.esiti.findIndex(x => x.length < 2), n = i < 0 ? ora.esiti.length : i;
   if (n >= giro.length) return fineSfida(ora.data);
-  const e = giro[n], f = FOTO.find(x => x.id === e.id); turno = { occhio: true };
+  const e = giro[n], f = fotoOcchio(e.id); turno = { occhio: true };
   mostra(`<div class="gioco">${testata(n, giro.length)}<div class="corpo"><h2 tabindex="-1">Quale tieni?</h2><p class="spiega">Foto ${n + 1} di ${giro.length}. Una versione è buona, le altre due le ho rovinate io${n ? n > 2 ? ', e di poco' : '' : ': qui si vede bene, poi sempre meno'}.</p>
   <div class="scelte foto2 tris">${e.opz.map((_, k) => `<button class="scelta" data-i="${k}"><canvas></canvas><span>Foto ${'ABC'[k]}</span></button>`).join('')}</div><div id="perche"></div></div><div id="esito" aria-live="polite"></div></div>`, 'h2');
   const im = new Image(), carte = [...vista.querySelectorAll('.tris .scelta')];
   im.onload = () => { if (!carte[0].isConnected) return; if (im.naturalHeight > im.naturalWidth) $('.tris').classList.add('alte'); carte.forEach((c, k) => disegnaVersione(c.firstChild, im, e.opz[k])); };
-  im.src = `foto/${e.id}.jpg`;
+  im.src = `foto/${f.file}.jpg`;
   const perche = scelta => {
     const ok = scelta === e.giusta, q = ok ? e.chiedi : scelta, causa = e.opz[q].difetto;
     carte.forEach((c, k) => { c.disabled = true; if (k === e.giusta) c.classList.add('giusta'); else if (k === scelta) c.classList.add('sbagliata'); if (k === q) c.classList.add('sotto'); });
