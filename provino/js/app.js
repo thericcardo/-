@@ -3,6 +3,7 @@ const vista = document.getElementById('vista'), $ = s => vista.querySelector(s),
 const VUOTO = { punti: 0, serie: 0, ultimo: '', fatte: {}, errori: [], partenza: null, mezzo: '', record: {}, delGiorno: null, muto: false, uscite: {}, lette: {}, sez: {} };
 let dati = { ...VUOTO }, turno = null;
 try { dati = { ...VUOTO, ...JSON.parse(localStorage.getItem(CHIAVE) || '{}') }; } catch { /* senza salvataggio si gioca lo stesso */ }
+dati.errori = dati.errori.filter(k => ESERCIZI[k]); // via gli esercizi tolti da una versione all'altra
 const salva = () => { try { localStorage.setItem(CHIAVE, JSON.stringify(dati)); } catch { /* idem */ } };
 const giorno = d => new Date(Date.now() - d * 864e5).toLocaleDateString('sv');
 function giocato() { if (dati.ultimo !== giorno(0)) { dati.serie = dati.ultimo === giorno(1) ? dati.serie + 1 : 1; dati.ultimo = giorno(0); } }
