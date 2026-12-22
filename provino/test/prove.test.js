@@ -208,3 +208,9 @@ test('sfida fra amici: giro completo fra due persone e in gruppo', () => {
   T.apriCodice(anna, T.scriviCodice({ tipo: 'r', seme: 99, esiti: meta, nome: 'Anna' })); assert.equal(anna[99].rivali.length, 2); assert.equal(T.verdetto(anna[99]), 'Sei 2° su 3, a pari merito');
   assert.equal(T.apriCodice(ugo, invio).seme, 99); assert.equal(ugo[99].rivali.length, 1);
 });
+
+test('home: le foto di apertura e delle uscite esistono', () => {
+  const app = leggi('app.js'), apertura = eval(app.match(/v = (\[[^\]]+\])\.filter/)[1]); assert(apertura.length > 5);
+  for (const id of apertura) assert(T.FOTO.find(f => f.id === id), id);
+  for (const f of [...apertura, ...T.USCITE.map(u => u.cop)]) assert(fs.existsSync(path.join(__dirname, '../foto', f + '.jpg')), f);
+});

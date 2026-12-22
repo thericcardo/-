@@ -27,14 +27,6 @@ const bottoneSuono = () => `<button class="btn piano" data-fa="suono" aria-press
 
 const SI = '<svg viewBox="0 0 20 20" role="img" aria-label="Riuscito"><path d="M3 11l5 5L17 4" fill="none" stroke="currentColor" stroke-width="3.5"/></svg>';
 const NO = '<svg viewBox="0 0 20 20" role="img" aria-label="Da sistemare"><path d="M4 4l12 12M16 4L4 16" fill="none" stroke="currentColor" stroke-width="3.5"/></svg>';
-const rullo = umore => `<svg class="rullo" viewBox="0 0 170 190" aria-hidden="true">
-<path d="M108 62h58v92h-58z" fill="#17120f"/><path d="M114 82h46v52h-46z" fill="#a8521c"/>${[116, 130, 144].map(x => `<path d="M${x} 67h8v8h-8zM${x} 141h8v8h-8z" fill="#fff"/>`).join('')}
-<path d="M42 172v12M84 172v12" stroke="#17120f" stroke-width="9" stroke-linecap="round"/><rect x="45" y="6" width="34" height="22" rx="4" fill="#17120f"/>
-<rect x="12" y="38" width="100" height="126" fill="#d3221c"/><rect x="12" y="116" width="100" height="26" fill="#fff"/><rect x="5" y="24" width="114" height="19" rx="6" fill="#17120f"/><rect x="5" y="157" width="114" height="19" rx="6" fill="#17120f"/>
-<text x="62" y="136" text-anchor="middle" font-family="Barlow Semi Condensed,Arial" font-weight="800" font-size="20" fill="#17120f">36 pose</text>
-<circle cx="42" cy="70" r="13" fill="#fff"/><circle cx="82" cy="70" r="13" fill="#fff"/><circle cx="45" cy="71" r="6" fill="#17120f"/><circle cx="85" cy="71" r="6" fill="#17120f"/>
-<path d="${umore === 'giu' ? 'M50 104q12-12 24 0' : 'M46 92q16 18 32 0'}" fill="none" stroke="#17120f" stroke-width="5" stroke-linecap="round"/></svg>`;
-
 const COPERTINE = { t1: 'bici', t2: 'cascata', d1: 'ritratto', d2: 'monti', e1: 'bici', e2: 'palco', c1: 'costa', c2: 'molo', l1: 'gesso', l2: 'gesso' };
 function copertina(cv, id) {
   const n = COPERTINE[id];
@@ -49,26 +41,32 @@ const ordine = () => { const k = (dati.partenza || 0) * 3; return [...LEZIONI.sl
 const prossima = () => ordine().find(l => !dati.fatte[l.id]);
 function mostra(html, fuoco) { vista.innerHTML = html; scrollTo(0, 0); $(fuoco)?.focus({ preventScroll: true }); }
 
+// Una fotografia al giorno in apertura, mai una della sfida di oggi: mostrerebbe la versione buona.
+function fotoApertura() {
+  const oggi = giorno(0), dentroOggi = new Set(sfidaOcchio(oggi).map(e => e.id)), v = ['strisce', 'ombre', 'tram', 'ombrello', 'arco', 'terrazza', 'maggiolino'].filter(id => !dentroOggi.has(id));
+  return FOTO.find(f => f.id === v[numeroGiorno(oggi) % v.length]);
+}
 function casa() {
   turno = null; uscite.lascia(); const n = prossima(), nuovo = dati.partenza === null;
   const serie = dati.ultimo === giorno(0) || dati.ultimo === giorno(1) ? dati.serie : 0;
-  mostra(`<div class="home"><aside class="lato"><h1 tabindex="-1">Provino</h1>${rullo()}
-  <p class="dice">${nuovo ? 'Sono Rullo. Un tutorial ti spiega l’errore. Io te lo faccio commettere, poi ti dico perché.' : n ? `Il prossimo fotogramma è cerchiato: ${n.nome.toLowerCase()}.` : 'Rullino finito. Ora riempi fuori il prossimo.'}</p>
-  ${nuovo ? '<button class="btn rosso" data-fa="ingresso">Trova il mio livello</button><button class="btn piano" data-fa="zero">Parto da zero</button><p class="nota">Cinque scatti, uno per argomento, un solo tentativo ciascuno.</p>'
-    : `<div class="conti"><p><b>${serie}</b>${serie === 1 ? 'giorno' : 'giorni'} di fila</p><p><b>${dati.punti}</b>punti</p><p><b>${Object.keys(dati.fatte).length}/${LEZIONI.length}</b>fotogrammi</p></div>
-  ${n ? `<button class="btn rosso" data-apri="${n.id}">Continua</button>` : ''}
-  <button class="btn piano" data-fa="ripasso" ${dati.errori.length ? '' : 'disabled'}>${dati.errori.length ? `Ripassa ${dati.errori.length} ${dati.errori.length === 1 ? 'errore' : 'errori'}` : 'Nessun errore da ripassare'}</button>`}
-  <p class="nota">I progressi restano in questo browser.</p></aside>
-  <div class="foglio">${riquadroOcchio()}<section class="incarichi"><div><h2>Incarichi</h2><p>Cinque clienti, tre pose ciascuno. Ogni giro è diverso.</p></div>
-  <button class="btn giorno" data-inc="0">${dati.delGiorno?.data === giorno(0) ? `Oggi: ${dati.delGiorno.punti} su 150. Rigioca` : 'Giro del giorno, uguale per tutti'}</button>
+  const f = fotoApertura();
+  mostra(`<div class="home"><section class="apertura"><figure><img src="foto/${f.id}.jpg" alt="${f.nome}"></figure>
+  <div class="lato"><h1 tabindex="-1">Provino</h1>
+  ${nuovo ? '' : `<div class="conti"><p><b>${serie}</b>${serie === 1 ? 'giorno' : 'giorni'} di fila</p><p><b>${dati.punti}</b>punti</p><p><b>${Object.keys(dati.fatte).length}/${LEZIONI.length}</b>lezioni</p></div>`}
+  <p class="dice">${nuovo ? 'Un tutorial ti spiega l’errore. Qui lo commetti, poi capisci perché.' : n ? n.missione ? `Ti aspetta una missione con una foto vera: ${n.nome.split(': ').pop()}.` : `La prossima lezione: ${n.nome.replace(/^./, l => l.toLowerCase())}.` : 'Rullino finito. Ora riempi fuori il prossimo.'}</p>
+  <div class="bottoni">${nuovo ? '<button class="btn rosso" data-fa="ingresso">Trova il mio livello</button><button class="btn piano" data-fa="zero">Parto da zero</button>'
+    : `${n ? `<button class="btn rosso" data-apri="${n.id}">Continua</button>` : ''}<button class="btn piano" data-fa="ripasso" ${dati.errori.length ? '' : 'disabled'}>${dati.errori.length ? `Ripassa ${dati.errori.length} ${dati.errori.length === 1 ? 'errore' : 'errori'}` : 'Nessun errore da ripassare'}</button>`}</div>
+  <p class="nota">${nuovo ? 'Per il livello bastano cinque scatti. ' : ''}I progressi restano in questo browser.<br>Foto: ${f.nome}. ${f.credito}</p></div></section>
+  ${riquadroOcchio()}<section class="sezione incarichi"><div class="testo"><h2>Incarichi</h2><p>Cinque clienti, tre pose ciascuno. Ogni giro è diverso.</p>
+  <div class="bottoni"><button class="btn" data-inc="0">${dati.delGiorno?.data === giorno(0) ? `Oggi: ${dati.delGiorno.punti} su 150. Rigioca` : 'Giro del giorno, uguale per tutti'}</button></div></div>
   <div class="gradi">${[1, 2, 3].map(l => `<button data-inc="${l}"><b>${LIVELLI[l].nome}</b><span>${LIVELLI[l].frase}</span><span>${dati.record[l] ? `Record ${dati.record[l]} su 150` : 'Mai giocato'}</span></button>`).join('')}</div></section>
-  <section class="striscia"><h2>Leggere le foto</h2><p>Sessanta fotografie vere, di oggi e di ieri, da smontare pezzo per pezzo. Poi tocca a una tua.</p><div class="pellicola cinque">${SEZIONI.map(s => { const f = FOTO.filter(x => x.sez === s.id), n = f.filter(x => dati.lette[x.id]).length; return `<button class="foto" data-sez="${s.id}"><span class="imm"><img src="foto/${f[0].id}.jpg" alt="" loading="lazy"></span><span class="nome">${s.nome}</span><span class="voto">${dati.sez[s.id] ? `La tua: ${dati.sez[s.id].voto}, ${dati.sez[s.id].punti}` : `${n} su ${f.length}`}</span></button>`; }).join('')}</div></section>
-  <section class="striscia"><h2>Uscite</h2><p>Esercizi mirati, poi dieci foto vere. Ne scegli tre e ricevi un voto da E a S.</p><div class="pellicola otto">${USCITE.map(u => { const f = dati.uscite[u.id]; return `<button class="foto ${f?.voto ? '' : 'neg'}" data-uscita="${u.id}"><span class="imm">${f?.foto ? `<img src="${f.foto}" alt="">` : `<canvas data-cop="${u.id}"></canvas>`}</span><span class="nome">${u.nome}</span><span class="voto">${f?.voto ? `Voto ${f.voto}, ${f.punti}` : f?.prep != null ? 'Pronto per uscire' : 'Da fare'}</span></button>`; }).join('')}</div></section>${UNITA.map(u => `<section class="striscia"><h2>${u.nome}</h2><p>${u.frase}</p><div class="pellicola">${u.lezioni.map(l => {
+  <section class="sezione"><div class="testo"><h2>Leggere le foto</h2><p>Sessanta fotografie vere, di oggi e di ieri, da smontare pezzo per pezzo. Poi tocca a una tua.</p></div><div class="pellicola cinque">${SEZIONI.map(s => { const f = FOTO.filter(x => x.sez === s.id), n = f.filter(x => dati.lette[x.id]).length; return `<button class="foto" data-sez="${s.id}"><span class="imm"><img src="foto/${f[0].id}.jpg" alt="" loading="lazy"></span><span class="nome">${s.nome}</span><span class="voto">${dati.sez[s.id] ? `La tua: ${dati.sez[s.id].voto}, ${dati.sez[s.id].punti}` : `${n} su ${f.length}`}</span></button>`; }).join('')}</div></section>
+  <section class="sezione"><div class="testo"><h2>Uscite</h2><p>Esercizi mirati, poi dieci foto vere. Ne scegli tre e ricevi un voto da E a S.</p></div><div class="pellicola otto">${USCITE.map(u => { const f = dati.uscite[u.id]; return `<button class="foto" data-uscita="${u.id}"><span class="imm">${f?.foto ? `<img src="${f.foto}" alt="">` : `<img src="foto/${u.cop}.jpg" alt="" loading="lazy">`}</span><span class="nome">${u.nome}</span><span class="voto">${f?.voto ? `Voto ${f.voto}, ${f.punti}` : f?.prep != null ? 'Pronto per uscire' : 'Da fare'}</span></button>`; }).join('')}</div></section><div class="lezioni">${UNITA.map(u => `<section class="sezione"><div class="testo"><h2>${u.nome}</h2><p>${u.frase}</p></div><div class="pellicola">${u.lezioni.map(l => {
     const f = dati.fatte[l.id], qui = !nuovo && l === u.lezioni.find(q => q.id === n?.id);
     return `<button class="foto ${f ? '' : 'neg'}" data-apri="${l.id}"><span class="imm">${f?.foto ? `<img src="${f.foto}" alt="">` : l.missione || l.laboratorio ? '<span class="vuota"><svg viewBox="0 0 60 44" fill="none" stroke="#fff" stroke-width="4"><path d="M3 11h13l5-8h18l5 8h13v30H3z"/><circle cx="30" cy="25" r="9"/></svg></span>' : `<canvas data-cop="${l.id}"></canvas>`}</span>
     <span class="nome">${l.nome}</span><span class="voto">${f ? l.missione || l.laboratorio ? 'Foto tua' : ['', 'Riuscito', 'Buono', 'Perfetto'][f.stelle] : l.laboratorio ? 'Prova libera' : l.missione ? 'Con foto vera' : 'Da sviluppare'}</span>${qui ? '<svg class="matita" viewBox="0 0 300 210"><path d="M170 14C60 2 8 50 12 112c4 66 80 90 160 86 78-4 122-42 116-100C282 34 200 4 120 22"/></svg>' : ''}</button>`;
   }).join('')}</div></section>`).join('')}</div></div>`);
-  const c = [...vista.querySelectorAll('[data-cop]')];
+  disegnaAnteprima(); const c = [...vista.querySelectorAll('[data-cop]')];
   (function uno() { const k = c.shift(); if (k?.isConnected) { copertina(k, k.dataset.cop); setTimeout(uno); } })();
 }
 
@@ -80,8 +78,17 @@ function settimana(oggi) {
 }
 function riquadroOcchio() {
   const oggi = giorno(0), p = dati.occhio[oggi], ora = dati.occhioOra?.data === oggi && dati.occhioOra.esiti.length ? dati.occhioOra.esiti.filter(x => x.length > 1).length + 1 : 0;
-  return `<section class="occhio"><div><h2>L’occhio</h2><p>${p != null ? 'Fatta. Domani ne trovi altre cinque.' : 'Cinque foto al giorno, uguali per tutti. Due versioni su tre le ho rovinate: trova quella buona e di’ che cosa non va nelle altre.'}</p></div>
-  <div class="pulsanti"><button class="btn giorno" data-fa="occhio">${p != null ? `Oggi: ${p} su 100` : ora ? `Riprendi dalla ${ora}ª foto` : 'Gioca la sfida di oggi'}</button><button class="btn piano" data-fa="amici">Sfida un amico</button></div>${Object.keys(dati.occhio).length ? settimana(oggi) : ''}</section>`;
+  return `<section class="sezione occhio"><div class="testo"><h2>L’occhio</h2><p>${p != null ? 'Fatta. Domani ne trovi altre cinque.' : 'Cinque foto al giorno, uguali per tutti. Due versioni su tre le ho rovinate: trova quella buona e di’ che cosa non va nelle altre.'}</p>
+  <div class="bottoni"><button class="btn ${p != null ? 'piano' : ''}" data-fa="occhio">${p != null ? `Oggi: ${p} su 100` : ora ? `Riprendi dalla ${ora}ª foto` : 'Gioca la sfida di oggi'}</button><button class="btn piano" data-fa="amici">Sfida un amico</button></div></div>
+  ${p != null ? cinqueFoto(oggi, dati.occhioOra?.data === oggi ? dati.occhioOra.esiti : []) : `<div class="anteprima" data-foto="${Math.min(4, Math.max(0, ora - 1))}">${[0, 1, 2].map(k => `<button data-fa="occhio" aria-label="Gioca: versione ${'ABC'[k]}"><canvas></canvas></button>`).join('')}</div>`}
+  ${Object.keys(dati.occhio).length ? settimana(oggi) : ''}</section>`;
+}
+const cinqueFoto = (data, esiti) => `<div class="pellicola cinquefoto">${sfidaOcchio(data).map((e, i) => { const f = fotoOcchio(e.id); return `<figure><img src="foto/${f.file}.jpg" alt="${f.nome}">${esiti[i] ? `<figcaption>${puntiOcchio([esiti[i]])} su 20</figcaption>` : ''}</figure>`; }).join('')}</div>`;
+// In home si vedono le tre versioni della prossima foto: è la domanda, non la risposta.
+function disegnaAnteprima() {
+  const a = $('.anteprima'); if (!a) return;
+  const e = sfidaOcchio(giorno(0))[+a.dataset.foto], im = new Image();
+  im.onload = () => a.querySelectorAll('canvas').forEach((c, k) => disegnaVersione(c, im, e.opz[k])); im.src = `foto/${fotoOcchio(e.id).file}.jpg`;
 }
 function disegnaVersione(c, im, o) {
   const [x, y, a, b] = o.r, W = im.naturalWidth, H = im.naturalHeight, w = c.width = Math.round(W * a), h = c.height = Math.round(H * b), q = c.getContext('2d');
@@ -132,7 +139,7 @@ function fineSfida(data) {
   turno = null; const ora = dati.occhioOra, esiti = ora?.data === data ? ora.esiti : [];
   const tot = dati.occhio[data], a = andamento(dati.occhio, data), k = puntoDebole(dati.difetti), righe = esiti.map(([x, y]) => (x ? '■' : '□') + (y ? '■' : '□')).join(' ');
   const frase = a.prima != null ? a.ora > a.prima ? `Negli ultimi sette giorni fai in media ${a.ora}, nei sette prima ${a.prima}: stai migliorando.` : a.ora < a.prima ? `Negli ultimi sette giorni fai in media ${a.ora}, nei sette prima ${a.prima}. Rallenta e guarda prima i bordi.` : `La tua media è ferma a ${a.ora}.` : 'Fra una settimana ti dico se il tuo occhio migliora.';
-  mostra(`<div class="fine largo">${rullo(tot < 40 ? 'giu' : '')}<h2 tabindex="-1">L’occhio: ${tot} su 100</h2><p class="dice">${frase}</p>${settimana(data)}
+  mostra(`<div class="fine largo"><h2 tabindex="-1">L’occhio: ${tot} su 100</h2><p class="dice">${frase}</p>${cinqueFoto(data, esiti)}${settimana(data)}
   ${k ? `<p>Il difetto che ti sfugge di più: <b>${DIFETTI[k].nome.toLowerCase()}</b>. ${DIFETTI[k].perche}</p>` : ''}<p>La prossima sfida arriva domani.</p>
   <div class="az"><button class="btn" data-fa="casa">Torna al provino</button>${righe ? '<button class="btn piano" id="copia">Copia il risultato</button>' : ''}</div></div>`, 'h2');
   if (righe) copia(`Provino, L’occhio del ${dataIt(data)}: ${tot}/100\n${righe}`);
@@ -243,7 +250,7 @@ function pratica(k, e) {
   <div class="leve">${tipo === 'scatto' ? '<div class="isto" aria-hidden="true"></div><div class="espo"><p><span>Scura</span><span id="stop"></span><span>Chiara</span></p><div><i></i></div></div>' : ''}
   ${leve.map(([n, nome, min, max, passo]) => libera(n) ? `<div class="leva"><label for="l-${n}">${nome}<output id="v-${n}"></output></label><div><button data-d="${n}" data-v="${-passo}" aria-label="${nome}: meno">−</button><input type="range" id="l-${n}" min="${min}" max="${max}" step="${passo}"><button data-d="${n}" data-v="${passo}" aria-label="${nome}: più">+</button></div></div>` : `<div class="leva auto"><label>${nome}, ${auto(n) ? 'automatico' : 'fisso'}<output id="v-${n}"></output></label></div>`).join('')}
   ${e.bersaglio ? '<div class="cliente"><p>Foto del cliente</p><canvas role="img" aria-label="Luce da ricostruire"></canvas></div>' : ''}
-  ${tipo === 'luce' && !e.bersaglio ? '<svg class="pianta" viewBox="0 0 130 104" aria-hidden="true"><circle cx="65" cy="52" r="38" fill="none" stroke="#6b5d53" stroke-width="2" stroke-dasharray="4 5"/><circle cx="65" cy="52" r="12" fill="#fff"/><path d="M61 62l4 8 4-8z" fill="#fff"/><path d="M56 95h18v9H56z" fill="#fff"/><circle id="lamp" r="8" fill="#ffc915"/></svg>' : ''}
+  ${tipo === 'luce' && !e.bersaglio ? '<svg class="pianta" viewBox="0 0 130 104" aria-hidden="true"><circle cx="65" cy="52" r="38" fill="none" stroke="#777" stroke-width="2" stroke-dasharray="4 5"/><circle cx="65" cy="52" r="12" fill="#fff"/><path d="M61 62l4 8 4-8z" fill="#fff"/><path d="M56 95h18v9H56z" fill="#fff"/><circle id="lamp" r="8" fill="#ff5a43"/></svg>' : ''}
   <button class="btn rosso scatta" data-fa="scatta">Scatta</button></div></div><div class="tentativi" hidden><h3>I tuoi tentativi</h3><div class="pellicola"></div></div>`;
   if (e.bersaglio) illumina($('.cliente canvas'), e.bersaglio);
   const cv = $('.mirino canvas');
@@ -323,7 +330,7 @@ function fineGiro(t) {
   if (oggi && dati.delGiorno?.data !== oggi) dati.delGiorno = { data: oggi, punti: tot }; // conta solo il primo giro
   salva();
   const righe = t.esiti.map(x => x.pose ? '□'.repeat(x.pose - 1) + '■' : '□□□').join(' ');
-  mostra(`<div class="fine largo">${rullo(tot < 60 ? 'giu' : '')}<h2 tabindex="-1">Voto ${v}: ${tot} punti su 150</h2><p class="dice">${tot > prima && prima ? `Nuovo record da ${LIVELLI[liv].nome.toLowerCase()}. Prima era ${prima}.` : tot === 150 ? 'Cinque clienti, cinque pose: 100 punti di premio. Sali di livello.' : `${t.esiti.filter(x => x.pose).length} clienti soddisfatti su 5.`}</p>
+  mostra(`<div class="fine largo"><h2 tabindex="-1">Voto ${v}: ${tot} punti su 150</h2><p class="dice">${tot > prima && prima ? `Nuovo record da ${LIVELLI[liv].nome.toLowerCase()}. Prima era ${prima}.` : tot === 150 ? 'Cinque clienti, cinque pose: 100 punti di premio. Sali di livello.' : `${t.esiti.filter(x => x.pose).length} clienti soddisfatti su 5.`}</p>
   <div class="pellicola">${t.esiti.map(x => `<figure><img src="${x.foto}" alt=""><figcaption>${x.pose ? `${x.pose}ª posa, ${x.punti} punti` : 'Non consegnata'}</figcaption></figure>`).join('')}</div>
   <div class="az"><button class="btn" data-fa="casa">Torna al provino</button><button class="btn piano" data-inc="${liv}">Altri cinque clienti</button>${oggi ? '<button class="btn piano" id="copia">Copia il risultato</button>' : ''}</div></div>`, 'h2');
   if (oggi) copia(`Provino, giro del ${dataIt(oggi)}: ${tot}/150\n${righe}`);
@@ -343,7 +350,7 @@ function fine() {
   if (t.ingresso) {
     const u = INGRESSO.findIndex(k => t.sbagliati.includes(k)); dati.partenza = Math.max(0, u);
     titolo = u < 0 ? 'Cinque su cinque' : `Parti da: ${UNITA[u].nome.toLowerCase()}`;
-    testo = u < 0 ? 'La tecnica c’è. Punta alle missioni: sono i fotogrammi con la macchina fotografica.' : `Ti sono riusciti ${5 - t.sbagliati.length} scatti su 5. Gli altri argomenti restano aperti, puoi entrare dove vuoi.`;
+    testo = u < 0 ? 'La tecnica c’è. Punta alle missioni: sono i lezioni con la macchina fotografica.' : `Ti sono riusciti ${5 - t.sbagliati.length} scatti su 5. Gli altri argomenti restano aperti, puoi entrare dove vuoi.`;
   } else {
     giocato();
     if (t.ripasso) { titolo = 'Ripasso finito'; testo = dati.errori.length ? `Restano ${dati.errori.length} da rivedere: spariscono quando riescono al primo colpo.` : 'Nessun errore in sospeso.'; }
@@ -353,7 +360,7 @@ function fine() {
     }
   }
   salva();
-  mostra(`<div class="fine">${rullo()}<h2 tabindex="-1">${titolo}</h2><p class="dice">${testo}</p>${t.foto && !t.ingresso ? `<div class="pellicola"><img src="${t.foto}" alt="La tua ultima foto riuscita" style="width:100%"></div>` : ''}<div><button class="btn" data-fa="casa">Torna al provino</button></div></div>`, 'h2');
+  mostra(`<div class="fine"><h2 tabindex="-1">${titolo}</h2><p class="dice">${testo}</p>${t.foto && !t.ingresso ? `<div class="pellicola"><img src="${t.foto}" alt="La tua ultima foto riuscita" style="width:100%"></div>` : ''}<div><button class="btn" data-fa="casa">Torna al provino</button></div></div>`, 'h2');
 }
 
 function missione(l) {

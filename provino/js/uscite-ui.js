@@ -108,7 +108,7 @@ function schermateUscite({ vista, $, dati, salva, giocato, mostra, testata, SI, 
       const chiama = await sample, lim = chiama && (await chiama.limits()).images; if (!lim || lim.maxCount < 3) throw { code: 'images_unavailable' };
       const immagini = await Promise.all(scelte.map(i => inJpeg(scatti[i].tela))), foglio = lim.maxCount > 3;
       if (foglio) {
-        const c = tela(1500, Math.ceil(scatti.length / 5) * 230), x = c.getContext('2d'); x.fillStyle = '#17120f'; x.fillRect(0, 0, c.width, c.height); x.font = 'bold 22px sans-serif';
+        const c = tela(1500, Math.ceil(scatti.length / 5) * 230), x = c.getContext('2d'); x.fillStyle = '#1b1b1b'; x.fillRect(0, 0, c.width, c.height); x.font = 'bold 22px sans-serif';
         scatti.forEach((f, i) => { const X = i % 5 * 300, Y = Math.floor(i / 5) * 230; riquadro(x, f.tela, 290, 195, X + 5, Y + 30); x.fillStyle = scelte.includes(i) ? '#ff3b30' : '#fff'; x.fillText(`${i + 1}${scelte.includes(i) ? ' scelta' : ''}`, X + 8, Y + 23); });
         immagini.push(await inJpeg(c));
       }

@@ -42,6 +42,10 @@ Cinque foto al giorno, uguali per tutti, un solo tentativo. Per ogni foto si sce
 
 Le foto sono 120: 60 usate solo qui (`js/occhio-foto.js`, `foto/occhio/`) e le 60 di "Leggere le foto". I due gruppi si alternano ogni 12 giorni, quindi ognuna torna dopo 24 giorni con altri difetti. Se cambia il numero di foto va cambiato anche `GIORNI_GIRO`.
 
+## Grafica
+
+Il fondo è un grigio neutro perché un colore intorno a una foto cambia come la si vede. Le fotografie sono l'unico colore; il rosso segna azioni principali, scelte ed errori. Carattere: Familjen Grotesk. Lezione da fare: negativo; fatta: a colori. La foto di apertura cambia ogni giorno e non è mai una di quelle della sfida del giorno.
+
 ## Sfida un amico
 
 Non c'è un server. Chi lancia la sfida gioca cinque foto e manda un codice in chat; chi lo incolla riceve le stesse foto e rimanda il suo. Il codice contiene il numero della sfida, le risposte e il nome, se scritto. Un codice può andare a più persone.
