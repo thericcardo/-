@@ -154,7 +154,7 @@ function molo(x) {
   x.fillStyle = '#2c1e28'; x.fillRect(150, 370, 60, 32); poli(x, '#2c1e28', [140, 402], [230, 402], [215, 416], [155, 416]);
 }
 const PANORAMI = {
-  costa: { disegna: costa, orizzonte: 470, punti: { faro: [900, 300], barca: [325, 480] } },
+  costa: { disegna: costa, orizzonte: 470, punti: { faro: [900, 300], barca: [325, 480], albero: [305, 370], scafo: [325, 574] } },
   molo: { disegna: molo, orizzonte: 400, punti: { sole: [600, 385], barca: [180, 390] } }
 };
 // v: {x, y} centro nel panorama, z larghezza inquadrata, r gradi

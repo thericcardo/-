@@ -70,10 +70,9 @@ function sfoca(src, diam) {
 // opz.mirino: come in una mirrorless, si vedono esposizione e profondità di campo,
 // ma non il movimento né il rumore. Quelli si scoprono solo scattando.
 function scatta(canvas, sc, s, opz = {}) {
-  sc.cache ||= sc.livelli.map(l => lineare(l.disegna));
   const m = misura(sc, s), tot = new Float32Array(W * H * 4);
-  sc.livelli.forEach((l, i) => {
-    let p = sfoca(sc.cache[i], m.coc(l.dist));
+  sc.livelli.forEach(l => {
+    let p = sfoca(l.cache ||= lineare(l.disegna), m.coc(l.dist));
     if (!opz.mirino) {
       const v = l.mobile ? m.soggetto : m.sciaSfondo;
       if (v > 1.5) p = media(p, Math.min(v, 380), sc.asse !== 'y');

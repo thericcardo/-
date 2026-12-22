@@ -1,0 +1,233 @@
+{
+const vista = document.getElementById('vista'), $ = s => vista.querySelector(s), CHIAVE = 'provino-v1';
+const VUOTO = { punti: 0, serie: 0, ultimo: '', fatte: {}, errori: [], partenza: null, mezzo: '' };
+let dati = { ...VUOTO }, turno = null;
+try { dati = { ...VUOTO, ...JSON.parse(localStorage.getItem(CHIAVE) || '{}') }; } catch { /* senza salvataggio si gioca lo stesso */ }
+const salva = () => { try { localStorage.setItem(CHIAVE, JSON.stringify(dati)); } catch { /* idem */ } };
+const giorno = d => new Date(Date.now() - d * 864e5).toLocaleDateString('sv');
+function giocato() { if (dati.ultimo !== giorno(0)) { dati.serie = dati.ultimo === giorno(1) ? dati.serie + 1 : 1; dati.ultimo = giorno(0); } }
+
+const SI = '<svg viewBox="0 0 20 20" role="img" aria-label="Riuscito"><path d="M3 11l5 5L17 4" fill="none" stroke="currentColor" stroke-width="3.5"/></svg>';
+const NO = '<svg viewBox="0 0 20 20" role="img" aria-label="Da sistemare"><path d="M4 4l12 12M16 4L4 16" fill="none" stroke="currentColor" stroke-width="3.5"/></svg>';
+const rullo = umore => `<svg class="rullo" viewBox="0 0 170 190" aria-hidden="true">
+<path d="M108 62h58v92h-58z" fill="#17120f"/><path d="M114 82h46v52h-46z" fill="#a8521c"/>${[116, 130, 144].map(x => `<path d="M${x} 67h8v8h-8zM${x} 141h8v8h-8z" fill="#fff"/>`).join('')}
+<path d="M42 172v12M84 172v12" stroke="#17120f" stroke-width="9" stroke-linecap="round"/><rect x="45" y="6" width="34" height="22" rx="4" fill="#17120f"/>
+<rect x="12" y="38" width="100" height="126" fill="#d3221c"/><rect x="12" y="116" width="100" height="26" fill="#fff"/><rect x="5" y="24" width="114" height="19" rx="6" fill="#17120f"/><rect x="5" y="157" width="114" height="19" rx="6" fill="#17120f"/>
+<text x="62" y="136" text-anchor="middle" font-family="Barlow Semi Condensed,Arial" font-weight="800" font-size="20" fill="#17120f">36 pose</text>
+<circle cx="42" cy="70" r="13" fill="#fff"/><circle cx="82" cy="70" r="13" fill="#fff"/><circle cx="45" cy="71" r="6" fill="#17120f"/><circle cx="85" cy="71" r="6" fill="#17120f"/>
+<path d="${umore === 'giu' ? 'M50 104q12-12 24 0' : 'M46 92q16 18 32 0'}" fill="none" stroke="#17120f" stroke-width="5" stroke-linecap="round"/></svg>`;
+
+const COPERTINE = { t1: 'bici', t2: 'cascata', d1: 'ritratto', d2: 'monti', e1: 'bici', e2: 'palco', c1: 'costa', c2: 'molo', l1: 'gesso', l2: 'gesso' };
+function copertina(cv, id) {
+  const n = COPERTINE[id];
+  if (n === 'gesso') return illumina(cv, id === 'l1' ? { az: 50, el: 38, dim: 1 } : { az: -45, el: 30, dim: 4 });
+  if (PANORAMI[n]) return inquadra(cv, PANORAMI[n], n === 'costa' ? { x: 640, y: 390, z: 900, r: 0 } : { x: 600, y: 440, z: 900, r: 0 });
+  cv.width = W; cv.height = H; const x = cv.getContext('2d'); SCENE[n].livelli.forEach(l => l.disegna(x));
+}
+
+const ordine = () => { const k = (dati.partenza || 0) * 3; return [...LEZIONI.slice(k), ...LEZIONI.slice(0, k)]; };
+const prossima = () => ordine().find(l => !dati.fatte[l.id]);
+function mostra(html, fuoco) { vista.innerHTML = html; scrollTo(0, 0); $(fuoco)?.focus({ preventScroll: true }); }
+
+function casa() {
+  turno = null; const n = prossima(), nuovo = dati.partenza === null;
+  const serie = dati.ultimo === giorno(0) || dati.ultimo === giorno(1) ? dati.serie : 0;
+  mostra(`<div class="home"><aside class="lato"><h1 tabindex="-1">Provino</h1>${rullo()}
+  <p class="dice">${nuovo ? 'Sono Rullo. Un tutorial ti spiega l’errore. Io te lo faccio commettere, poi ti dico perché.' : n ? `Il prossimo fotogramma è cerchiato: ${n.nome.toLowerCase()}.` : 'Rullino finito. Ora riempi fuori il prossimo.'}</p>
+  ${nuovo ? '<button class="btn rosso" data-fa="ingresso">Trova il mio livello</button><button class="btn piano" data-fa="zero">Parto da zero</button><p class="nota">Cinque scatti, uno per argomento, un solo tentativo ciascuno.</p>'
+    : `<div class="conti"><p><b>${serie}</b>${serie === 1 ? 'giorno' : 'giorni'} di fila</p><p><b>${dati.punti}</b>punti</p><p><b>${Object.keys(dati.fatte).length}/${LEZIONI.length}</b>fotogrammi</p></div>
+  ${n ? `<button class="btn rosso" data-apri="${n.id}">Continua</button>` : ''}
+  <button class="btn piano" data-fa="ripasso" ${dati.errori.length ? '' : 'disabled'}>${dati.errori.length ? `Ripassa ${dati.errori.length} ${dati.errori.length === 1 ? 'errore' : 'errori'}` : 'Nessun errore da ripassare'}</button>`}
+  <p class="nota">I progressi restano in questo browser.</p></aside>
+  <div class="foglio">${UNITA.map(u => `<section class="striscia"><h2>${u.nome}</h2><p>${u.frase}</p><div class="pellicola">${u.lezioni.map(l => {
+    const f = dati.fatte[l.id], qui = !nuovo && l === u.lezioni.find(q => q.id === n?.id);
+    return `<button class="foto ${f ? '' : 'neg'}" data-apri="${l.id}"><span class="imm">${f?.foto ? `<img src="${f.foto}" alt="">` : l.missione ? '<span class="vuota"><svg viewBox="0 0 60 44" fill="none" stroke="#fff" stroke-width="4"><path d="M3 11h13l5-8h18l5 8h13v30H3z"/><circle cx="30" cy="25" r="9"/></svg></span>' : `<canvas data-cop="${l.id}"></canvas>`}</span>
+    <span class="nome">${l.nome}</span><span class="voto">${f ? l.missione ? 'Foto tua' : ['', 'Riuscito', 'Buono', 'Perfetto'][f.stelle] : l.missione ? 'Con foto vera' : 'Da sviluppare'}</span>${qui ? '<svg class="matita" viewBox="0 0 300 210"><path d="M170 14C60 2 8 50 12 112c4 66 80 90 160 86 78-4 122-42 116-100C282 34 200 4 120 22"/></svg>' : ''}</button>`;
+  }).join('')}</div></section>`).join('')}</div></div>`);
+  const c = [...vista.querySelectorAll('[data-cop]')];
+  (function uno() { const k = c.shift(); if (k?.isConnected) { copertina(k, k.dataset.cop); setTimeout(uno); } })();
+}
+
+function apri(id) {
+  const l = LEZIONI.find(x => x.id === id); if (dati.partenza === null) { dati.partenza = 0; salva(); }
+  if (l.missione) return missione(l);
+  turno = { id, coda: l.es.map((_, i) => `${id}:${i}`), i: 0, sbagliati: [], foto: '' }; esercizio();
+}
+
+const testata = (fatti, tot) => `<div class="cima"><button class="btn piano" data-fa="casa">Esci</button><div class="avanza" role="progressbar" aria-label="Avanzamento" aria-valuemin="0" aria-valuemax="${tot}" aria-valuenow="${fatti}">${Array.from({ length: tot }, (_, i) => `<i class="${i < fatti ? 'si' : ''}"></i>`).join('')}</div></div>`;
+const barre = isto => { const m = Math.max(...isto.slice(1, 63)) || 1; return isto.map(v => `<i style="height:${Math.min(100, v / m * 100)}%"></i>`).join(''); };
+
+function esercizio() {
+  if (turno.i >= turno.coda.length) return fine();
+  const k = turno.coda[turno.i], e = ESERCIZI[k];
+  mostra(`<div class="gioco">${testata(turno.i, turno.coda.length)}<div class="corpo"><h2 tabindex="-1">${e.testo}</h2>${e.nota ? `<p class="spiega">${e.nota}</p>` : ''}<div id="area"></div></div><div id="esito" aria-live="polite"></div></div>`, 'h2');
+  e.prove ? pratica(k, e) : scelta(k, e);
+}
+
+function segna(k, ok) {
+  const primo = !turno.sbagliati.includes(k);
+  if (!ok) { if (primo) turno.sbagliati.push(k); if (!turno.ingresso && !dati.errori.includes(k)) dati.errori.push(k); }
+  else { if (!turno.ingresso) dati.punti += primo ? 10 : 5; if (primo) dati.errori = dati.errori.filter(x => x !== k); }
+  salva();
+}
+function esito(ok, titolo, corpo, azioni) {
+  $('#esito').innerHTML = `<div class="esito ${ok ? '' : 'no'}"><div><div class="txt"><h3>${titolo}</h3>${corpo}</div><div class="az">${azioni}</div></div></div>`;
+  $('#esito .btn:last-child').focus({ preventScroll: true });
+  if (innerWidth <= 860) $('.mirino')?.scrollIntoView({ block: 'start' });
+}
+const AVANTI = '<button class="btn" data-fa="avanti">Avanti</button>';
+
+function scelta(k, e) {
+  const conFoto = e.tipo === 'foto' || e.tipo === 'isto', sc = conFoto && scenaDi(e);
+  $('#area').innerHTML = `${e.tipo === 'isto' ? '<div class="isto grande" role="img" aria-label="Istogramma addossato al bordo destro"></div>' : ''}<div class="scelte ${conFoto ? 'foto2' : ''}">${e.opz.map((o, i) => `<button class="scelta" data-i="${i}">${conFoto ? `<canvas></canvas><span>Foto ${'ABC'[i]}</span>` : o}</button>`).join('')}</div>`;
+  if (conFoto) vista.querySelectorAll('.scelta canvas').forEach((c, i) => { const m = scatta(c, sc, e.opz[i]); if (e.tipo === 'isto' && i === e.giusta) $('.isto').innerHTML = barre(m.isto); });
+  $('.scelte').onclick = ev => {
+    const b = ev.target.closest('.scelta'); if (!b || b.disabled) return;
+    const ok = +b.dataset.i === e.giusta; segna(k, ok); if (!ok) turno.coda.push(k);
+    vista.querySelectorAll('.scelta').forEach((x, i) => {
+      x.disabled = true; if (i === e.giusta) x.classList.add('giusta');
+      if (conFoto) x.querySelector('span').textContent += `: ${DIAFRAMMI[e.opz[i].a]}, ${TEMPI[e.opz[i].t]}, ISO ${ISO[e.opz[i].iso]}`;
+    });
+    if (!ok) b.classList.add('sbagliata');
+    esito(ok, ok ? 'Giusto' : 'Non è questa', `<p>${e.perche}${ok ? '' : ' Te la ripropongo fra poco.'}</p>`, AVANTI);
+  };
+}
+
+const LEVE = {
+  scatto: [['t', 'Tempo', 0, 12, 1, v => TEMPI[v]], ['a', 'Diaframma', 0, 8, 1, v => DIAFRAMMI[v]], ['iso', 'ISO', 0, 7, 1, v => ISO[v]]],
+  quadro: [['z', 'Zoom', 360, 1100, 20, v => (1100 / v).toFixed(1).replace('.', ',') + '×'], ['r', 'Inclinazione', -10, 10, .5, v => String(v).replace('.', ',').replace('-', '−') + '°']],
+  luce: [['az', 'Angolo', -180, 180, 5, v => Math.abs(v) + '°' + (v > 0 && v < 180 ? ' destra' : v < 0 && v > -180 ? ' sinistra' : '')], ['el', 'Altezza', -30, 80, 5, v => String(v).replace('-', '−') + '°'], ['dim', 'Sorgente', 0, 4, 1, v => ['Sole', 'Lampada', 'Ombrello', 'Softbox', 'Cielo coperto'][v]]]
+};
+const LIBERE = { S: ['t'], A: ['a', 'iso'], M: ['t', 'a', 'iso'] };
+
+function pratica(k, e) {
+  const tipo = e.tipo, sc = tipo === 'scatto' && scenaDi(e); let s = { ...e.inizio }, attesa = 0, rifinisci = 0, falliti = 0, vivo = true;
+  const libera = n => tipo !== 'scatto' || LIBERE[e.modo].includes(n);
+  $('#area').innerHTML = `<div class="macchina"><div class="mirino ${tipo === 'scatto' ? '' : 'trascina'}"><canvas ${tipo === 'scatto' ? 'role="img" aria-label="Mirino"' : `tabindex="0" role="application" aria-label="${tipo === 'luce' ? 'Volto di gesso: frecce per spostare la luce' : 'Scena: frecce per spostare l’inquadratura'}"`}></canvas>${tipo === 'quadro' ? '<div class="griglia"></div>' : ''}<div class="lampo"></div><span class="stato"></span></div>
+  <div class="leve">${tipo === 'scatto' ? '<div class="isto" aria-hidden="true"></div><div class="espo"><p><span>Scura</span><span id="stop"></span><span>Chiara</span></p><div><i></i></div></div>' : ''}
+  ${LEVE[tipo].map(([n, nome, min, max, passo]) => libera(n) ? `<div class="leva"><label for="l-${n}">${nome}<output id="v-${n}"></output></label><div><button data-d="${n}" data-v="${-passo}" aria-label="${nome}: meno">−</button><input type="range" id="l-${n}" min="${min}" max="${max}" step="${passo}"><button data-d="${n}" data-v="${passo}" aria-label="${nome}: più">+</button></div></div>` : `<div class="leva auto"><label>${nome}, automatico<output id="v-${n}"></output></label></div>`).join('')}
+  ${tipo === 'luce' ? '<svg class="pianta" viewBox="0 0 130 104" aria-hidden="true"><circle cx="65" cy="52" r="38" fill="none" stroke="#6b5d53" stroke-width="2" stroke-dasharray="4 5"/><circle cx="65" cy="52" r="12" fill="#fff"/><path d="M61 62l4 8 4-8z" fill="#fff"/><path d="M56 95h18v9H56z" fill="#fff"/><circle id="lamp" r="8" fill="#ffc915"/></svg>' : ''}
+  <button class="btn rosso scatta" data-fa="scatta">Scatta</button></div></div>`;
+  const cv = $('.mirino canvas');
+
+  function disegna(finale, veloce) {
+    clearTimeout(rifinisci);
+    if (!cv.isConnected) return;
+    if (tipo === 'scatto') s = automatico(sc, s, e.modo);
+    for (const [n, , , , , f] of LEVE[tipo]) { $('#v-' + n).textContent = f(s[n]); const r = $('#l-' + n); if (r) { r.value = s[n]; r.setAttribute('aria-valuetext', f(s[n])); } }
+    if (tipo === 'scatto') {
+      const m = scatta(cv, sc, s, { mirino: !finale }); $('.isto').innerHTML = barre(m.isto);
+      $('.espo i').style.left = 50 + limita(m.stop, -3, 3) * 16.6 + '%'; $('#stop').textContent = m.stop ? `${m.stop > 0 ? '+' : '−'}${Math.abs(m.stop)} stop` : 'Corretta';
+    }
+    if (tipo === 'quadro') inquadra(cv, PANORAMI[e.pan], s);
+    if (tipo === 'luce') { illumina(cv, s, veloce ? 2 : 1); if (veloce) rifinisci = setTimeout(() => disegna(false), 160); const a = s.az * Math.PI / 180; $('#lamp').setAttribute('cx', 65 + 38 * Math.sin(a)); $('#lamp').setAttribute('cy', 52 + 38 * Math.cos(a)); }
+    $('.stato').textContent = finale ? 'Foto scattata' : 'Mirino';
+  }
+  const cambia = nuovo => {
+    if (!vivo) return; s = { ...s, ...nuovo }; $('#esito').innerHTML = '';
+    if (!attesa) attesa = requestAnimationFrame(() => { attesa = 0; disegna(false, true); });
+  };
+  const muovi = (dx, dy) => {
+    if (tipo === 'quadro') { const a = -s.r * Math.PI / 180, q = s.z; cambia({ x: limita(s.x - (dx * Math.cos(a) - dy * Math.sin(a)) * q, 100, 1100), y: limita(s.y - (dx * Math.sin(a) + dy * Math.cos(a)) * q, 100, 700) }); }
+    else cambia({ az: limita(Math.round(s.az + dx * 220), -180, 180), el: limita(Math.round(s.el - dy * 160), -30, 80) });
+  };
+  $('.leve').oninput = ev => cambia({ [ev.target.id.slice(2)]: +ev.target.value });
+  if (tipo !== 'scatto') {
+    let da = null;
+    cv.onpointerdown = ev => { da = [ev.clientX, ev.clientY]; cv.setPointerCapture(ev.pointerId); };
+    cv.onpointermove = ev => { if (!da) return; const l = cv.clientWidth; muovi((ev.clientX - da[0]) / l, (ev.clientY - da[1]) / l); da = [ev.clientX, ev.clientY]; };
+    cv.onpointerup = cv.onpointercancel = () => { da = null; };
+    cv.onkeydown = ev => { const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[ev.key]; if (d) { ev.preventDefault(); muovi(d[0] * .025, d[1] * .035); } };
+  }
+  function prova(aiutato) {
+    if (!vivo) return; cancelAnimationFrame(attesa); attesa = 0; disegna(true);
+    const l = $('.lampo'); l.classList.remove('via'); void l.offsetWidth; l.classList.add('via');
+    const c = controlla(e, s), ok = c.every(x => x.ok);
+    if (!aiutato) segna(k, ok);
+    const lista = `<ul>${c.map(x => `<li class="prova">${x.ok ? SI : NO}<span>${x.ok ? x.nome : x.aiuto}</span></li>`).join('')}</ul>`;
+    if (ok || turno.ingresso) {
+      vivo = false; $('.leve').inert = true;
+      if (ok) { const m = document.createElement('canvas'); m.width = 360; m.height = 240; const q = m.getContext('2d'), z = Math.max(360 / cv.width, 240 / cv.height); q.drawImage(cv, (360 - cv.width * z) / 2, (240 - cv.height * z) / 2, cv.width * z, cv.height * z); turno.foto = m.toDataURL('image/jpeg', .8); }
+      return esito(ok, aiutato ? 'Ecco una soluzione' : ok ? 'Buona la foto' : 'Non ancora', lista, AVANTI);
+    }
+    falliti++;
+    esito(false, 'Guarda cosa è successo', lista, `${falliti > 2 ? '<button class="btn piano" data-fa="aiuto">Mostrami una soluzione</button>' : ''}<button class="btn" data-fa="riprova">Correggi e riprova</button>`);
+  }
+  turno.azioni = {
+    scatta: () => prova(false), riprova: () => { cambia({}); $('.leve input')?.focus({ preventScroll: true }); $('.macchina').scrollIntoView({ block: 'nearest' }); },
+    aiuto: () => { s = { ...s, ...risolvi(e) }; prova(true); }, leva: (n, d) => { const L = LEVE[tipo].find(x => x[0] === n); cambia({ [n]: limita(s[n] + d, L[2], L[3]) }); }
+  };
+  disegna(false);
+}
+
+function fine() {
+  const t = turno; let titolo, testo; turno = null;
+  if (t.ingresso) {
+    const u = INGRESSO.findIndex(k => t.sbagliati.includes(k)); dati.partenza = Math.max(0, u);
+    titolo = u < 0 ? 'Cinque su cinque' : `Parti da: ${UNITA[u].nome.toLowerCase()}`;
+    testo = u < 0 ? 'La tecnica c’è. Punta alle missioni: sono i fotogrammi con la macchina fotografica.' : `Ti sono riusciti ${5 - t.sbagliati.length} scatti su 5. Gli altri argomenti restano aperti, puoi entrare dove vuoi.`;
+  } else {
+    giocato();
+    if (t.ripasso) { titolo = 'Ripasso finito'; testo = dati.errori.length ? `Restano ${dati.errori.length} da rivedere: spariscono quando riescono al primo colpo.` : 'Nessun errore in sospeso.'; }
+    else {
+      const st = Math.max(1, 3 - t.sbagliati.length), v = dati.fatte[t.id]; dati.fatte[t.id] = { stelle: Math.max(st, v?.stelle || 0), foto: t.foto || v?.foto || '' };
+      titolo = 'Fotogramma sviluppato'; testo = t.sbagliati.length ? `${t.sbagliati.length === 1 ? 'Un esercizio non è riuscito' : t.sbagliati.length + ' esercizi non sono riusciti'} al primo colpo: ${t.sbagliati.length === 1 ? 'lo trovi' : 'li trovi'} nel ripasso.` : 'Tutto al primo colpo.';
+    }
+  }
+  salva();
+  mostra(`<div class="fine">${rullo()}<h2 tabindex="-1">${titolo}</h2><p class="dice">${testo}</p>${t.foto && !t.ingresso ? `<div class="pellicola"><img src="${t.foto}" alt="La tua ultima foto riuscita" style="width:100%"></div>` : ''}<div><button class="btn" data-fa="casa">Torna al provino</button></div></div>`, 'h2');
+}
+
+function missione(l) {
+  turno = null; let img = '', buoni = false;
+  const nota = dati.mezzo === 'telefono' && l.tel ? l.tel : l.nota;
+  mostra(`<div class="gioco">${testata(0, 1)}<div class="corpo"><h2 tabindex="-1">${l.missione}</h2><p class="spiega">${nota}</p>
+  <div class="modulo">${l.tel && dati.mezzo !== 'telefono' ? '<div><button class="btn piano" data-fa="telefono">Scatto con il telefono</button></div>' : ''}
+  <div><h3>La foto</h3><p class="spiega">JPEG originale, scattato negli ultimi 7 giorni${l.dati.length ? `. ${l.dati.map(d => d[0]).join(', ')}` : ''}. Resta sul tuo dispositivo.</p></div>
+  <input type="file" id="file" accept="image/jpeg" aria-label="Scegli la foto"><div id="letto" aria-live="polite"></div>
+  <fieldset style="border:0;padding:0;margin:0"><legend style="padding:0"><h3>Ora giudicala tu</h3></legend>${l.occhio.map((o, i) => `<label class="sp"><input type="checkbox" id="o${i}">${o}</label>`).join('')}</fieldset>
+  <div><button class="btn rosso" id="appendi" disabled>Appendi al provino</button></div></div></div></div>`, 'h2');
+  const abilita = () => { $('#appendi').disabled = !(buoni && [...vista.querySelectorAll('.sp input')].every(c => c.checked)); };
+  vista.querySelectorAll('.sp input').forEach(c => { c.onchange = abilita; });
+  let giro = 0;
+  $('#file').onchange = async ev => {
+    const f = ev.target.files[0], letto = $('#letto'), mio = ++giro; buoni = false; abilita(); if (!f) { letto.innerHTML = ''; return; }
+    const url = URL.createObjectURL(f), im = new Image(); im.src = url; im.alt = 'La foto scelta';
+    try { await im.decode(); } catch { if (mio === giro) letto.innerHTML = '<p class="male">Il browser non riesce ad aprire questo file. Esporta la foto in JPEG e riprova.</p>'; return; }
+    const x = leggiExif(await f.arrayBuffer()); if (mio !== giro || !letto.isConnected) return;
+    const c = [];
+    if (!x) c.push([!l.dati.length, l.dati.length ? 'Mancano i dati di scatto. Usa il file originale: le app di messaggistica li cancellano.' : 'Mancano i dati di scatto: la data non si può controllare, mi fido.']);
+    else {
+      const eta = x.data ? (Date.now() - x.data) / 864e5 : NaN;
+      c.push([isNaN(eta) ? !l.dati.length : eta > -1 && eta <= 7, isNaN(eta) ? 'Data di scatto assente' : eta <= 7 && eta > -1 ? 'Scattata negli ultimi 7 giorni' : 'Non è degli ultimi 7 giorni: la missione chiede una foto nuova']);
+      l.dati.forEach(([n, ok]) => c.push([!!ok(x), n]));
+    }
+    buoni = c.every(q => q[0]);
+    const v = x ? [x.f && `f/${+x.f.toFixed(1)}`, x.t && (x.t < .4 ? `1/${Math.round(1 / x.t)} s` : `${+x.t.toFixed(1)} s`), x.iso && `ISO ${x.iso}`].filter(Boolean).join(', ') : '';
+    letto.innerHTML = `${v ? `<p><b>${v}</b></p>` : ''}<ul>${c.map(q => `<li class="prova ${q[0] ? '' : 'male'}">${q[0] ? SI : NO}<span>${q[1]}</span></li>`).join('')}</ul>`; letto.prepend(im);
+    const m = document.createElement('canvas'); m.width = 360; m.height = 240; const z = Math.max(360 / im.naturalWidth, 240 / im.naturalHeight), w = im.naturalWidth * z, h = im.naturalHeight * z;
+    m.getContext('2d').drawImage(im, (360 - w) / 2, (240 - h) / 2, w, h); img = m.toDataURL('image/jpeg', .8); abilita();
+  };
+  $('#appendi').onclick = () => { if (!dati.fatte[l.id]) dati.punti += 50; dati.fatte[l.id] = { stelle: 3, foto: img }; giocato(); salva(); casa(); };
+  vista.dataset.missione = l.id;
+}
+
+vista.onclick = ev => {
+  const b = ev.target.closest('button'); if (!b) return;
+  if (b.dataset.apri) return apri(b.dataset.apri);
+  if (b.dataset.d) return turno?.azioni?.leva(b.dataset.d, +b.dataset.v);
+  const fa = b.dataset.fa;
+  if (fa === 'casa') casa();
+  if (fa === 'zero') { dati.partenza = 0; salva(); casa(); }
+  if (fa === 'ingresso') { turno = { ingresso: true, coda: [...INGRESSO], i: 0, sbagliati: [], foto: '' }; esercizio(); }
+  if (fa === 'ripasso') { turno = { ripasso: true, coda: dati.errori.slice(0, 5), i: 0, sbagliati: [], foto: '' }; esercizio(); }
+  if (fa === 'telefono') { dati.mezzo = 'telefono'; salva(); missione(LEZIONI.find(l => l.id === vista.dataset.missione)); }
+  if (fa === 'avanti') { turno.i++; esercizio(); }
+  if (['scatta', 'riprova', 'aiuto'].includes(fa)) turno?.azioni?.[fa]();
+};
+
+// Se la pagina si aggiorna a metà lezione, si riprende dallo stesso esercizio.
+const hot = window.claude?.hot, avvia = d => { if (d?.turno?.coda?.every(k => ESERCIZI[k])) { turno = d.turno; esercizio(); } else casa(); };
+hot?.snapshot(() => ({ turno: turno && { ...turno, azioni: undefined } }));
+hot?.ready ? hot.ready(avvia) : avvia(hot?.data);
+}
