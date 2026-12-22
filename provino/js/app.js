@@ -1,6 +1,6 @@
 {
 const vista = document.getElementById('vista'), $ = s => vista.querySelector(s), CHIAVE = 'provino-v1';
-const VUOTO = { punti: 0, serie: 0, ultimo: '', fatte: {}, errori: [], partenza: null, mezzo: '', record: {}, delGiorno: null, muto: false, uscite: {} };
+const VUOTO = { punti: 0, serie: 0, ultimo: '', fatte: {}, errori: [], partenza: null, mezzo: '', record: {}, delGiorno: null, muto: false, uscite: {}, lette: {}, sez: {} };
 let dati = { ...VUOTO }, turno = null;
 try { dati = { ...VUOTO, ...JSON.parse(localStorage.getItem(CHIAVE) || '{}') }; } catch { /* senza salvataggio si gioca lo stesso */ }
 const salva = () => { try { localStorage.setItem(CHIAVE, JSON.stringify(dati)); } catch { /* idem */ } };
@@ -60,6 +60,7 @@ function casa() {
   <div class="foglio"><section class="incarichi"><div><h2>Incarichi</h2><p>Cinque clienti, tre pose ciascuno. Ogni giro è diverso.</p></div>
   <button class="btn giorno" data-inc="0">${dati.delGiorno?.data === giorno(0) ? `Oggi: ${dati.delGiorno.punti} su 150. Rigioca` : 'Giro del giorno, uguale per tutti'}</button>
   <div class="gradi">${[1, 2, 3].map(l => `<button data-inc="${l}"><b>${LIVELLI[l].nome}</b><span>${LIVELLI[l].frase}</span><span>${dati.record[l] ? `Record ${dati.record[l]} su 150` : 'Mai giocato'}</span></button>`).join('')}</div></section>
+  <section class="striscia"><h2>Leggere le foto</h2><p>Dodici fotografie vere da smontare pezzo per pezzo. Poi tocca a una tua.</p><div class="pellicola cinque">${SEZIONI.map(s => { const f = FOTO.filter(x => x.sez === s.id), n = f.filter(x => dati.lette[x.id]).length; return `<button class="foto" data-sez="${s.id}"><span class="imm"><img src="foto/${f[0].id}.jpg" alt="" loading="lazy"></span><span class="nome">${s.nome}</span><span class="voto">${dati.sez[s.id] ? `La tua: ${dati.sez[s.id].voto}, ${dati.sez[s.id].punti}` : `${n} su ${f.length}`}</span></button>`; }).join('')}</div></section>
   <section class="striscia"><h2>Uscite</h2><p>Esercizi mirati, poi dieci foto vere. Ne scegli tre e ricevi un voto da E a S.</p><div class="pellicola otto">${USCITE.map(u => { const f = dati.uscite[u.id]; return `<button class="foto ${f?.voto ? '' : 'neg'}" data-uscita="${u.id}"><span class="imm">${f?.foto ? `<img src="${f.foto}" alt="">` : `<canvas data-cop="${u.id}"></canvas>`}</span><span class="nome">${u.nome}</span><span class="voto">${f?.voto ? `Voto ${f.voto}, ${f.punti}` : f?.prep != null ? 'Pronto per uscire' : 'Da fare'}</span></button>`; }).join('')}</div></section>${UNITA.map(u => `<section class="striscia"><h2>${u.nome}</h2><p>${u.frase}</p><div class="pellicola">${u.lezioni.map(l => {
     const f = dati.fatte[l.id], qui = !nuovo && l === u.lezioni.find(q => q.id === n?.id);
     return `<button class="foto ${f ? '' : 'neg'}" data-apri="${l.id}"><span class="imm">${f?.foto ? `<img src="${f.foto}" alt="">` : l.missione ? '<span class="vuota"><svg viewBox="0 0 60 44" fill="none" stroke="#fff" stroke-width="4"><path d="M3 11h13l5-8h18l5 8h13v30H3z"/><circle cx="30" cy="25" r="9"/></svg></span>' : `<canvas data-cop="${l.id}"></canvas>`}</span>
@@ -67,6 +68,38 @@ function casa() {
   }).join('')}</div></section>`).join('')}</div></div>`);
   const c = [...vista.querySelectorAll('[data-cop]')];
   (function uno() { const k = c.shift(); if (k?.isConnected) { copertina(k, k.dataset.cop); setTimeout(uno); } })();
+}
+
+function sezione(id) {
+  if (dati.partenza === null) { dati.partenza = 0; salva(); }
+  const s = SEZIONI.find(x => x.id === id); turno = null;
+  mostra(`<div class="gioco">${testata(0, 0)}<div class="corpo"><h2 tabindex="-1">${s.nome}. ${s.frase}.</h2>
+  <div class="pellicola museo">${FOTO.filter(f => f.sez === id).map(f => `<button class="foto" data-leggi="${f.id}"><span class="imm"><img src="foto/${f.id}.jpg" alt=""></span><span class="nome">${f.nome}</span><span class="voto">${dati.lette[f.id] ? 'Letta' : 'Da leggere'}</span></button>`).join('')}</div>
+  <div class="tua"><h3>Ora una foto tua, solo su questo</h3><ul class="piano-uscita">${s.domande.map(d => `<li>${d}</li>`).join('')}</ul>${dati.sez[id] ? `<p>Il tuo migliore: <b>${dati.sez[id].voto}, ${dati.sez[id].punti} su 1000</b>.</p>` : ''}
+  <input type="file" id="mia" class="carica" accept="image/jpeg" aria-label="Scegli una foto"><p id="avviso" class="male" aria-live="polite"></p><div id="anteprima"></div><div id="giudici"></div></div></div></div>`, 'h2');
+  uscite.proponi(s);
+}
+const segni = (f, zone) => `<svg class="segni" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="${f.linee}"/>${(zone || []).map(([x, y, a, b]) => `<ellipse cx="${x}" cy="${y}" rx="${a}" ry="${b}"/>`).join('')}</svg>`;
+function leggiFoto(id) { turno = { lettura: id, coda: FOTO.find(f => f.id === id).es.map((_, i) => `${id}:${i}`), i: 0, sbagliati: [], foto: '' }; esercizio(); }
+function lettura(id) {
+  const f = FOTO.find(x => x.id === id), s = SEZIONI.find(x => x.id === f.sez), altra = FOTO.find(x => x.sez === f.sez && !dati.lette[x.id]);
+  mostra(`<div class="gioco">${testata(0, 0)}<div class="corpo lettura"><h2 tabindex="-1">${f.nome}</h2><div class="due"><div><div class="tavola"><img src="foto/${id}.jpg" alt="${f.nome}">${segni(f)}</div><p class="nota">${f.credito}</p><button class="btn piano" id="linee" aria-pressed="true">Nascondi le linee</button></div>
+  <div><dl>${SEZIONI.map((x, i) => `<dt class="${x === s ? 'qui' : ''}">${x.nome}</dt><dd>${f.legge[i]}</dd>`).join('')}</dl><div class="meglio"><h3>Che cosa si può migliorare</h3><p>${f.meglio}</p></div>
+  <div class="az">${altra ? `<button class="btn rosso" data-leggi="${altra.id}">Leggi la prossima</button>` : ''}<button class="btn" data-sez="${s.id}">${altra ? `Torna a ${s.nome.toLowerCase()}` : 'Ora una foto tua'}</button><button class="btn piano" data-rileggi="${id}">Rifai gli esercizi</button></div></div></div></div></div>`, 'h2');
+  $('#linee').onclick = ev => { const b = ev.currentTarget, su = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', su); b.textContent = su ? 'Nascondi le linee' : 'Mostra le linee'; $('.segni').style.opacity = su ? 1 : 0; };
+}
+// Si tocca un punto della foto. Da tastiera: frecce per spostare il mirino, Invio per confermare.
+function toccaFoto(k, e) {
+  const f = FOTO.find(x => x.id === e.img); let x = 50, y = 50, vivo = true;
+  $('#area').innerHTML = `<div class="tavola tocca" tabindex="0" role="application" aria-label="${f.nome}. Frecce per spostare il mirino, Invio per confermare"><img src="foto/${f.id}.jpg" alt="" draggable="false"><i class="croce" hidden></i></div>`;
+  const t = $('.tocca'), c = $('.croce'), metti = () => { c.hidden = false; c.style.left = x + '%'; c.style.top = y + '%'; };
+  const prova = () => {
+    if (!vivo) return; vivo = false; metti(); const ok = dentro(e.zone, x, y); segna(k, ok); if (!ok) turno.coda.push(k);
+    c.className = 'croce ' + (ok ? 'si' : 'no'); t.insertAdjacentHTML('beforeend', segni(f, e.zone));
+    esito(ok, ok ? 'Visto' : 'Non lì', `<p>${e.perche}${ok ? '' : ' Te la ripropongo fra poco.'}</p>`, AVANTI);
+  };
+  t.onclick = ev => { if (!vivo) return; const r = t.getBoundingClientRect(); x = (ev.clientX - r.left) / r.width * 100; y = (ev.clientY - r.top) / r.height * 100; prova(); };
+  t.onkeydown = ev => { const d = { ArrowLeft: [-3, 0], ArrowRight: [3, 0], ArrowUp: [0, -3], ArrowDown: [0, 3] }[ev.key]; if (d && vivo) { ev.preventDefault(); x = limita(x + d[0], 0, 100); y = limita(y + d[1], 0, 100); metti(); } else if (ev.key === 'Enter') { ev.preventDefault(); prova(); } };
 }
 
 function apri(id) {
@@ -86,7 +119,7 @@ function esercizio() {
   if (turno.i >= turno.coda.length) return fine();
   const k = turno.coda[turno.i], e = trova(k);
   mostra(`<div class="gioco">${testata(turno.i, turno.coda.length)}<div class="corpo"><h2 tabindex="-1">${e.testo}</h2>${e.nota ? `<p class="spiega">${e.nota}</p>` : ''}<div id="area"></div></div><div id="esito" aria-live="polite"></div></div>`, 'h2');
-  e.prove ? pratica(k, e) : scelta(k, e);
+  e.tipo === 'tocca' ? toccaFoto(k, e) : e.prove ? pratica(k, e) : scelta(k, e);
 }
 
 function segna(k, ok) {
@@ -104,9 +137,14 @@ function esito(ok, titolo, corpo, azioni) {
 const AVANTI = '<button class="btn" data-fa="avanti">Avanti</button>';
 
 function scelta(k, e) {
-  const conFoto = e.tipo === 'foto' || e.tipo === 'isto', sc = conFoto && scenaDi(e);
-  $('#area').innerHTML = `${e.tipo === 'isto' ? '<div class="isto grande" role="img" aria-label="Istogramma addossato al bordo destro"></div>' : ''}<div class="scelte ${conFoto ? 'foto2' : ''}">${e.opz.map((o, i) => `<button class="scelta" data-i="${i}">${conFoto ? `<canvas></canvas><span>Foto ${'ABC'[i]}</span>` : o}</button>`).join('')}</div>`;
+  const conFoto = e.tipo === 'foto' || e.tipo === 'isto', sc = conFoto && scenaDi(e), vere = e.tipo === 'confronto';
+  $('#area').innerHTML = `${e.tipo === 'isto' ? '<div class="isto grande" role="img" aria-label="Istogramma addossato al bordo destro"></div>' : ''}<div class="scelte ${conFoto || vere ? 'foto2' : ''}">${e.opz.map((o, i) => `<button class="scelta" data-i="${i}">${conFoto || vere ? `<canvas></canvas><span>Foto ${'ABC'[i]}</span>` : o}</button>`).join('')}</div>`;
   if (conFoto) vista.querySelectorAll('.scelta canvas').forEach((c, i) => { const m = scatta(c, sc, e.opz[i]); if (e.tipo === 'isto' && i === e.giusta) $('.isto').innerHTML = barre(m.isto); });
+  if (vere) {
+    const im = new Image(), cc = [...vista.querySelectorAll('.scelta canvas')];
+    im.onload = () => cc.forEach((c, i) => { const { r, filtro } = e.opz[i], w = im.naturalWidth * r[2], h = im.naturalHeight * r[3]; c.width = w; c.height = h; c.style.filter = filtro; c.classList.add('vera'); c.getContext('2d').drawImage(im, im.naturalWidth * r[0], im.naturalHeight * r[1], w, h, 0, 0, w, h); });
+    im.src = `foto/${e.img}.jpg`;
+  }
   $('.scelte').onclick = ev => {
     const b = ev.target.closest('.scelta'); if (!b || b.disabled) return;
     const ok = +b.dataset.i === e.giusta; segna(k, ok); if (!ok) turno.coda.push(k);
@@ -229,6 +267,7 @@ function fine() {
     const n = USCITE.find(u => u.id === t.uscita).es.length, d = dati.uscite[t.uscita] ||= {}; d.prep = Math.max(d.prep || 0, Math.round(100 * (n - t.sbagliati.length) / n)); giocato(); salva();
     return uscite.apri(t.uscita, 2);
   }
+  if (t.lettura) { dati.lette[t.lettura] = Math.max(1, 3 - t.sbagliati.length); giocato(); salva(); return lettura(t.lettura); }
   if (t.ingresso) {
     const u = INGRESSO.findIndex(k => t.sbagliati.includes(k)); dati.partenza = Math.max(0, u);
     titolo = u < 0 ? 'Cinque su cinque' : `Parti da: ${UNITA[u].nome.toLowerCase()}`;
@@ -282,6 +321,9 @@ function missione(l) {
 vista.onclick = ev => {
   const b = ev.target.closest('button'); if (!b) return;
   if (b.dataset.apri) return apri(b.dataset.apri);
+  if (b.dataset.sez) return sezione(b.dataset.sez);
+  if (b.dataset.leggi) return dati.lette[b.dataset.leggi] ? lettura(b.dataset.leggi) : leggiFoto(b.dataset.leggi);
+  if (b.dataset.rileggi) return leggiFoto(b.dataset.rileggi);
   if (b.dataset.uscita) { if (dati.partenza === null) { dati.partenza = 0; salva(); } return uscite.apri(b.dataset.uscita); }
   if (b.dataset.prep) { turno = { uscita: b.dataset.prep, coda: USCITE.find(u => u.id === b.dataset.prep).es.map((_, i) => `${b.dataset.prep}:${i}`), i: 0, sbagliati: [], foto: '' }; return esercizio(); }
   if (b.dataset.scatto || b.dataset.giudice) return uscite.clic(b);

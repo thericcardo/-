@@ -1,14 +1,17 @@
 // node --test provino/test
 const { test } = require('node:test'), assert = require('node:assert'), fs = require('fs'), vm = require('vm'), path = require('path');
 const leggi = f => fs.readFileSync(path.join(__dirname, '../js', f), 'utf8');
-const T = vm.runInNewContext(['fotocamera.js', 'scene.js', 'gesso.js', 'exif.js', 'lezioni.js', 'incarichi.js', 'uscite.js'].map(leggi).join('\n') +
-  ';({ESERCIZI,INGRESSO,SCENE,scenaDi,errore,risolvi,controlla,leggiExif,LEZIONI,giroIncarichi,soluzioni,LIVELLI,USCITE,voto,analizza,diverse,recente,tecnica,leggiGiudizio,punteggio,premio})', { Math, Date });
+const T = vm.runInNewContext(['fotocamera.js', 'scene.js', 'gesso.js', 'exif.js', 'lezioni.js', 'incarichi.js', 'uscite.js', 'leggere.js'].map(leggi).join('\n') +
+  ';({ESERCIZI,INGRESSO,SCENE,scenaDi,errore,risolvi,controlla,leggiExif,LEZIONI,giroIncarichi,soluzioni,LIVELLI,USCITE,voto,analizza,diverse,recente,tecnica,leggiGiudizio,punteggio,premio,CRITERI,FOTO,SEZIONI,dentro,leggiRitaglio,richiestaSezione,richiesta})', { Math, Date });
 
 for (const [k, e] of Object.entries(T.ESERCIZI)) test(`${k} ${e.testo}`, () => {
   if (e.prove) {
     assert(!T.controlla(e, e.inizio).every(c => c.ok), 'è già risolto in partenza');
     const s = T.risolvi(e); assert(s, 'nessuna soluzione');
     assert(T.controlla(e, s).every(c => c.ok));
+  } else if (e.tipo === 'tocca') {
+    assert(e.perche); for (const [x, y] of e.zone) assert(T.dentro(e.zone, x, y)); let n = 0;
+    for (let i = 0; i < 2500; i++) n += T.dentro(e.zone, i % 50 * 2 + 1, Math.floor(i / 50) * 2 + 1); assert(n / 2500 < .3, 'zona troppo grande: si indovina a caso');
   } else {
     assert(e.giusta >= 0 && e.giusta < e.opz.length); assert(e.perche);
     if (e.tipo === 'foto') for (const o of e.opz) assert.equal(T.errore(T.scenaDi(e), o), 0, 'le foto a confronto devono avere la stessa esposizione');
@@ -35,16 +38,16 @@ test('il giro del giorno è uguale per tutti', () => {
 test('voti: 200 punti a lettera, S solo a 1000', () => {
   assert.equal([0, 199, 200, 400, 600, 800, 999, 1000].map(T.voto).join(''), 'EEDCBAAS'); assert(T.premio(1000) > T.premio(999) * 2);
 });
-const pieno = { criteri: Array(5).fill({ voto: 5, perche: 'x' }), foto: Array(3).fill({ bene: 'a', male: 'b', prossima: 'c' }), sintesi: 's' };
+const pieno = { criteri: Array(6).fill({ voto: 5, perche: 'x' }), foto: Array(3).fill({ bene: 'a', male: 'b', prossima: 'c' }), sintesi: 's' };
 test('punteggio: estremi raggiungibili e tetto senza Claude', () => {
   const max = { prep: 100, distinte: 10, tecniche: [100, 100, 100] };
   assert.equal(T.punteggio({ ...max, giudizio: T.leggiGiudizio(pieno) }).totale, 1000);
-  assert.equal(T.voto(T.punteggio({ ...max, si: 5 }).totale), 'B');
-  assert.equal(T.punteggio({ prep: 0, distinte: 0, tecniche: [0, 0, 0], si: 0 }).totale, 0);
+  assert.equal(T.voto(T.punteggio({ ...max, si: Array(6).fill(true) }).totale), 'B');
+  assert.equal(T.punteggio({ prep: 0, distinte: 0, tecniche: [0, 0, 0], si: [] }).totale, 0);
 });
 test('giudizio malformato o fuori scala', () => {
-  for (const g of [null, {}, 'ciao', { ...pieno, criteri: [] }, { ...pieno, foto: [1] }, { ...pieno, criteri: Array(5).fill({ voto: 'boh' }) }]) assert.equal(T.leggiGiudizio(g), null);
-  assert.equal(T.leggiGiudizio({ ...pieno, criteri: Array(5).fill({ voto: 99 }) }).criteri[0].voto, 5);
+  for (const g of [null, {}, 'ciao', { ...pieno, criteri: [] }, { ...pieno, foto: [1] }, { ...pieno, criteri: Array(6).fill({ voto: 'boh' }) }]) assert.equal(T.leggiGiudizio(g), null);
+  assert.equal(T.leggiGiudizio({ ...pieno, criteri: Array(6).fill({ voto: 99 }) }).criteri[0].voto, 5);
 });
 test('foto doppie contano una volta', () => { const a = Array(768).fill(10), b = Array(768).fill(80); assert.equal(T.diverse([a, a, b, a]), 2); });
 test('analisi: bianca, nera e nitida', () => {
@@ -71,3 +74,18 @@ for (const le of [true, false]) test(`EXIF ${le ? 'little' : 'big'} endian`, () 
   assert.equal(r.t, 1 / 500); assert.equal(r.f, 2.8); assert.equal(r.iso, 800); assert.equal(r.data.getDate(), 20);
 });
 test('file senza dati o non JPEG', () => { assert.equal(T.leggiExif(new ArrayBuffer(50)), null); assert.equal(T.leggiExif(jpeg(true).slice(0, 40)), null); });
+test('leggere le foto: dati completi e risposte non sempre nella stessa posizione', () => {
+  for (const f of T.FOTO) {
+    assert(fs.existsSync(path.join(__dirname, '../foto', f.id + '.jpg')), f.id); assert(T.SEZIONI.some(s => s.id === f.sez)); assert.equal(f.legge.length, 5); assert(f.meglio && f.credito && f.linee);
+    for (const e of f.es) if (e.tipo === 'confronto') for (const { r: [x, y, w, h] } of e.opz) assert(x >= 0 && y >= 0 && x + w <= 1 && y + h <= 1);
+  }
+  const g = T.FOTO.flatMap(f => f.es).filter(e => e.tipo === 'confronto').map(e => e.giusta); assert(g.includes(0) && g.includes(1));
+});
+test('la composizione pesa più di ogni altra voce', () => {
+  assert.equal(T.CRITERI.reduce((a, c) => a + c[2], 0), 700); assert(T.CRITERI.slice(1).every(c => c[2] < T.CRITERI[0][2]));
+});
+test('ritagli proposti: si accettano solo quelli sensati', () => {
+  assert.equal(T.leggiRitaglio({ x: .1, y: 0, w: .8, h: .9 }).join(), '0.1,0,0.8,0.9');
+  for (const r of [null, {}, { x: .5, y: 0, w: .8, h: 1 }, { x: 0, y: 0, w: 1, h: 1 }, { x: 0, y: 0, w: .1, h: .1 }, { x: '0', y: 0, w: .8, h: .8 }, { x: -.1, y: 0, w: .8, h: .8 }]) assert.equal(T.leggiRitaglio(r), null);
+  assert(T.richiestaSezione(T.SEZIONI[0]).includes('ritaglio')); assert(!/undefined/.test(T.richiesta(T.USCITE[0], true, 10) + T.richiestaSezione(T.SEZIONI[1])));
+});

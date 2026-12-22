@@ -3,7 +3,8 @@ function schermateUscite({ vista, $, dati, salva, giocato, mostra, testata, SI, 
   const esc = v => String(v).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const sample = window.claude?.use ? window.claude.use('sample').catch(() => null) : null;
   const elenco = (v, ok) => v.map(x => `<li class="prova">${ok ? SI : NO}<span>${esc(x)}</span></li>`).join('');
-  let u, scatti = [], scelte = [], lavoro = 0;
+  const vuote = () => [...vista.querySelectorAll('.criteri input')].map(c => c.checked);
+  let u, sez, mia, scatti = [], scelte = [], lavoro = 0;
 
   const riquadro = (cv, im, w, h, x = 0, y = 0) => { const iw = im.naturalWidth || im.width, ih = im.naturalHeight || im.height, z = Math.min(w / iw, h / ih); cv.drawImage(im, x + (w - iw * z) / 2, y + (h - ih * z) / 2, iw * z, ih * z); };
   const tela = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; };
@@ -16,7 +17,7 @@ function schermateUscite({ vista, $, dati, salva, giocato, mostra, testata, SI, 
       const c = tela(im.naturalWidth * z, im.naturalHeight * z), x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0, c.width, c.height);
       const mini = tela(16, 16), q = mini.getContext('2d'); q.imageSmoothingQuality = 'high'; q.drawImage(c, 0, 0, 16, 16);
       const impronta = [...q.getImageData(0, 0, 16, 16).data].filter((_, i) => i % 4 < 3);
-      return { tela: c, impronta, exif: leggiExif(await file.arrayBuffer()), misure: analizza(x.getImageData(0, 0, c.width, c.height).data, c.width, c.height, u.buio) };
+      return { tela: c, impronta, exif: leggiExif(await file.arrayBuffer()), misure: analizza(x.getImageData(0, 0, c.width, c.height).data, c.width, c.height, u?.buio) };
     } finally { URL.revokeObjectURL(url); }
   }
 
@@ -58,12 +59,48 @@ function schermateUscite({ vista, $, dati, salva, giocato, mostra, testata, SI, 
     <p class="nota">Da solo arrivi al massimo a B: i tuoi occhi, da soli, non bastano per A o S.</p><p id="attesa" aria-live="polite"></p>`;
   }
 
-  function daSolo() {
-    $('#giudici').innerHTML = `<h3>Sii severo</h3><fieldset class="criteri">${CRITERI.map(([a, b], i) => `<label class="sp"><input type="checkbox" id="cr${i}"><span><b>${a}.</b> ${b}</span></label>`).join('')}</fieldset><button class="btn rosso" data-giudice="fatto">Calcola il voto</button>`;
+  function daSolo(domande, fatto) {
+    $('#giudici').innerHTML = `<h3>Sii severo</h3><fieldset class="criteri">${domande.map(([a, b], i) => `<label class="sp"><input type="checkbox" id="cr${i}"><span>${b ? `<b>${a}.</b> ${b}` : a}</span></label>`).join('')}</fieldset><button class="btn rosso" data-giudice="${fatto}">Calcola il voto</button>`;
     $('#cr0').focus();
   }
 
   const MESSAGGI = { rate_limited: 'Hai raggiunto un limite di utilizzo. Riprova più tardi.', image_rejected: 'Una foto non è stata accettata. Scegline un’altra.', refused: 'Claude non ha voluto giudicare queste foto. Scegline altre.', not_granted: 'Senza il tuo permesso Claude non può guardare le foto.' };
+  const spiega = e => MESSAGGI[e?.code] || (['images_unavailable', 'sampling_disabled', 'not_declared', 'capability_disabled'].includes(e?.code) || !e?.code ? 'Qui Claude non può guardare le foto. Puoi giudicarti da solo.' : 'La risposta non è arrivata bene. Riprova.');
+  function ritagliata(c, [x, y, w, h]) { const r = tela(c.width * w, c.height * h); r.getContext('2d').drawImage(c, c.width * x, c.height * y, c.width * w, c.height * h, 0, 0, r.width, r.height); return r; }
+
+  // Una foto sola, giudicata su un solo tema.
+  function proponi(s) {
+    sez = s; u = null; mia = null; lavoro++;
+    $('#mia').onchange = async ev => {
+      const mio = ++lavoro, f = ev.target.files[0]; $('#giudici').innerHTML = $('#anteprima').innerHTML = $('#avviso').textContent = ''; if (!f) return;
+      try { mia = await leggi(f); } catch { if (mio === lavoro && $('#avviso')) $('#avviso').textContent = 'Non riesco ad aprire questo file. Esporta la foto in JPEG.'; return; }
+      if (mio !== lavoro || !$('#anteprima')) return;
+      $('#anteprima').append(mia.tela);
+      $('#giudici').innerHTML = `${sample ? '<p>Se chiedi a Claude, la foto gli viene inviata e la richiesta usa il tuo piano.</p>' : '<p>Il giudizio di Claude c’è solo quando il gioco è aperto da claude.ai.</p>'}<div class="az">${sample ? '<button class="btn rosso" data-giudice="sez">Chiedi a Claude</button>' : ''}<button class="btn piano" data-giudice="sezio">Mi giudico da solo</button></div><p id="attesa" aria-live="polite"></p>`;
+    };
+  }
+  async function chiediSezione() {
+    const mio = ++lavoro, bottoni = [...vista.querySelectorAll('#giudici button, #mia')], attesa = $('#attesa');
+    bottoni.forEach(b => { b.disabled = true; }); attesa.className = ''; attesa.textContent = 'Claude sta guardando la foto. Può volerci un minuto.';
+    try {
+      const chiama = await sample, lim = chiama && (await chiama.limits()).images; if (!lim?.maxCount) throw { code: 'images_unavailable' };
+      const g = leggiGiudizio(await chiama.json(richiestaSezione(sez), { images: [await inJpeg(mia.tela)] }), 1, 5);
+      if (mio !== lavoro || !attesa.isConnected) return;
+      if (!g) throw { code: 'invalid_json' };
+      pagellaSezione(g);
+    } catch (e) { if (mio !== lavoro || !attesa.isConnected) return; bottoni.forEach(b => { b.disabled = false; }); attesa.className = 'male'; attesa.textContent = spiega(e); }
+  }
+  function pagellaSezione(g, si) {
+    const tot = g ? g.criteri.reduce((a, c) => a + c.voto * 40, 0) : si.filter(Boolean).length * 158, v = voto(tot), prima = dati.sez[sez.id], meta = n => Math.round(premio(n) / 2), extra = Math.max(0, meta(tot) - (prima ? meta(prima.punti) : 0)), f = g?.foto[0];
+    dati.punti += extra; giocato(); if (!prima || tot > prima.punti) dati.sez[sez.id] = { punti: tot, voto: v }; salva(); suonaEsito(tot >= 400);
+    mostra(`<div class="gioco">${testata(0, 0)}<div class="corpo pagella"><div class="testa"><div class="lettera" aria-hidden="true">${v}</div><div><h2 tabindex="-1">${sez.nome}: ${tot} su 1000</h2><p>${extra ? `Guadagni ${extra} punti.` : 'Non superi il tuo migliore, quindi niente punti nuovi.'} ${g ? 'È il parere di Claude, che può sbagliare.' : 'È il tuo parere: il massimo è B.'}</p>${g?.sintesi ? `<p class="sintesi">${esc(g.sintesi)}</p>` : ''}</div></div>
+    <div class="coppia"><figure><div class="quadro"></div><figcaption>La tua foto</figcaption></figure>${f?.ritaglio ? '<figure><div class="quadro"></div><figcaption>Il ritaglio proposto</figcaption></figure>' : ''}</div>
+    ${f ? `<ul class="consigli">${f.bene ? elenco([f.bene], true) : ''}${f.male ? elenco([f.male], false) : ''}</ul>${f.prossima ? `<p><b>La prossima volta:</b> ${esc(f.prossima)}</p>` : ''}` : ''}
+    <ul class="sguardo largo">${sez.domande.map((d, i) => `<li><b>${d}</b><span>${g ? `${g.criteri[i].voto} su 5` : si[i] ? 'Sì' : 'No'}</span>${g ? `<p>${esc(g.criteri[i].perche)}</p>` : ''}</li>`).join('')}</ul>
+    <div class="az"><button class="btn" data-sez="${sez.id}">Torna a ${sez.nome.toLowerCase()}</button><button class="btn piano" data-fa="casa">Torna al provino</button></div></div></div>`, 'h2');
+    const q = vista.querySelectorAll('.quadro'); q[0].append(mia.tela); if (q[1]) q[1].append(ritagliata(mia.tela, f.ritaglio));
+  }
+
   async function chiedi() {
     const mio = ++lavoro, bottoni = [...vista.querySelectorAll('#giudici button, .provino, #rullino')], attesa = $('#attesa');
     bottoni.forEach(b => { b.disabled = true; }); attesa.className = ''; attesa.textContent = 'Claude sta guardando le foto. Può volerci un minuto.';
@@ -82,7 +119,7 @@ function schermateUscite({ vista, $, dati, salva, giocato, mostra, testata, SI, 
     } catch (e) {
       if (mio !== lavoro || !attesa.isConnected) return;
       bottoni.forEach(b => { b.disabled = false; }); attesa.className = 'male';
-      attesa.textContent = MESSAGGI[e?.code] || (['images_unavailable', 'sampling_disabled', 'not_declared', 'capability_disabled'].includes(e?.code) || !e?.code ? 'Qui Claude non può guardare le foto. Puoi giudicarti da solo.' : 'La risposta non è arrivata bene. Riprova.');
+      attesa.textContent = spiega(e);
     }
   }
 
@@ -97,18 +134,22 @@ function schermateUscite({ vista, $, dati, salva, giocato, mostra, testata, SI, 
     <div class="parti">${parti.map(([n, a, m]) => `<div><p><b>${n}</b><span>${a} su ${m}</span></p><div class="barra"><i style="width:${a / m * 100}%"></i></div></div>`).join('')}</div>
     <p class="nota">Rullino: ${distinte} foto davvero diverse su ${scatti.length}. Tecnica: esposizione, nitidezza e dati, misurati sul file. ${giudizio ? 'Sguardo: il parere di Claude, che può sbagliare.' : 'Sguardo: il tuo parere.'}</p>
     ${giudizio ? `<h3>Lo sguardo</h3><ul class="sguardo">${giudizio.criteri.map((c, i) => `<li><b>${CRITERI[i][0]}</b><span>${c.voto} su 5</span><p>${esc(c.perche)}</p></li>`).join('')}</ul>` : ''}
-    <h3>Le tue tre</h3><div class="tre">${scelte.map((i, k) => { const g = giudizio?.foto[k]; return `<article><div class="quadro"></div><h4>Foto ${i + 1}</h4><ul>${g?.bene ? elenco([g.bene], true) : ''}${elenco(tec[k].bene, true)}${g?.male ? elenco([g.male], false) : ''}${elenco(tec[k].male, false)}</ul>${g?.prossima ? `<p><b>La prossima volta:</b> ${esc(g.prossima)}</p>` : ''}</article>`; }).join('')}</div>
+    <h3>Le tue tre</h3><div class="tre">${scelte.map((i, k) => { const g = giudizio?.foto[k]; return `<article><div class="quadro"></div><h4>Foto ${i + 1}</h4><ul>${g?.bene ? elenco([g.bene], true) : ''}${elenco(tec[k].bene, true)}${g?.male ? elenco([g.male], false) : ''}${elenco(tec[k].male, false)}</ul>${g?.prossima ? `<p><b>La prossima volta:</b> ${esc(g.prossima)}</p>` : ''}${g?.ritaglio ? '<h4>Il ritaglio proposto</h4><div class="taglio"></div>' : ''}</article>`; }).join('')}</div>
     <div class="az"><button class="btn" data-fa="casa">Torna al provino</button><button class="btn piano" data-uscita="${u.id}">Rifai l’uscita</button></div></div></div>`, 'h2');
     vista.querySelectorAll('.quadro').forEach((n, k) => n.append(scatti[scelte[k]].tela));
+    vista.querySelectorAll('.tre article').forEach((n, k) => n.querySelector('.taglio')?.append(ritagliata(scatti[scelte[k]].tela, giudizio.foto[k].ritaglio)));
   }
 
   return {
-    apri, lascia: () => { lavoro++; },
+    apri, proponi, lascia: () => { lavoro++; },
     clic: b => {
       if (b.dataset.scatto) segnaScatto(+b.dataset.scatto);
       if (b.dataset.giudice === 'claude') chiedi();
-      if (b.dataset.giudice === 'io') daSolo();
-      if (b.dataset.giudice === 'fatto') risultato(null, vista.querySelectorAll('.criteri input:checked').length);
+      if (b.dataset.giudice === 'io') daSolo(CRITERI, 'fatto');
+      if (b.dataset.giudice === 'sez') chiediSezione();
+      if (b.dataset.giudice === 'sezio') daSolo(sez.domande.map(d => [d]), 'sezfatto');
+      if (b.dataset.giudice === 'sezfatto') pagellaSezione(null, vuote());
+      if (b.dataset.giudice === 'fatto') risultato(null, vuote());
     }
   };
 }
