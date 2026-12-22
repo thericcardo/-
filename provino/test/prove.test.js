@@ -1,8 +1,8 @@
 // node --test provino/test
 const { test } = require('node:test'), assert = require('node:assert'), fs = require('fs'), vm = require('vm'), path = require('path');
 const leggi = f => fs.readFileSync(path.join(__dirname, '../js', f), 'utf8');
-const T = vm.runInNewContext(['fotocamera.js', 'scene.js', 'gesso.js', 'exif.js', 'lezioni.js', 'grading.js', 'incarichi.js', 'uscite.js', 'leggere.js', 'occhio-foto.js', 'occhio.js', 'duello.js'].map(leggi).join('\n') +
-  ';({ESERCIZI,INGRESSO,SCENE,scenaDi,errore,risolvi,controlla,leggiExif,LEZIONI,giroIncarichi,soluzioni,LIVELLI,USCITE,voto,analizza,diverse,recente,tecnica,leggiGiudizio,punteggio,premio,CRITERI,FOTO,SEZIONI,dentro,leggiRitaglio,richiestaSezione,richiesta,sfidaOcchio,difettiDi,DIFETTI,INDIZI,ESCLUSI,simili,puntiOcchio,andamento,puntoDebole,sfidaDuello,scriviCodice,leggiCodice,apriCodice,verdetto,pulisciNome,finita,VERSIONE,FOTO_OCCHIO,fotoOcchio,curva,tabella,sviluppaPixel,somma,NEUTRA,VOCI,RICETTE,UNITA})', { Math, Date, TextEncoder, TextDecoder });
+const T = vm.runInNewContext(['fotocamera.js', 'scene-posti.js', 'scene-foto.js', 'scene.js', 'gesso.js', 'exif.js', 'lezioni.js', 'grading.js', 'incarichi.js', 'uscite.js', 'leggere.js', 'occhio-foto.js', 'occhio.js', 'duello.js'].map(leggi).join('\n') +
+  ';({FOTO_SCENE,POSTI_SCENE,PANORAMI,dentroPanorama,ESERCIZI,INGRESSO,SCENE,scenaDi,errore,risolvi,controlla,leggiExif,LEZIONI,giroIncarichi,soluzioni,LIVELLI,USCITE,voto,analizza,diverse,recente,tecnica,leggiGiudizio,punteggio,premio,CRITERI,FOTO,SEZIONI,dentro,leggiRitaglio,richiestaSezione,richiesta,sfidaOcchio,difettiDi,DIFETTI,INDIZI,ESCLUSI,simili,puntiOcchio,andamento,puntoDebole,sfidaDuello,scriviCodice,leggiCodice,apriCodice,verdetto,pulisciNome,finita,VERSIONE,FOTO_OCCHIO,fotoOcchio,curva,tabella,sviluppaPixel,somma,NEUTRA,VOCI,RICETTE,UNITA})', { Math, Date, TextEncoder, TextDecoder });
 
 for (const [k, e] of Object.entries(T.ESERCIZI)) test(`${k} ${e.testo}`, () => {
   if (e.prove) {
@@ -209,8 +209,16 @@ test('sfida fra amici: giro completo fra due persone e in gruppo', () => {
   assert.equal(T.apriCodice(ugo, invio).seme, 99); assert.equal(ugo[99].rivali.length, 1);
 });
 
+test('scene: ogni livello ha la sua foto e il suo posto, e i punti stanno dentro i panorami', () => {
+  const src = leggi('scene.js'), nomi = [...src.matchAll(/foto\(([^)]*)\)/g)].flatMap(m => [...m[1].matchAll(/'(\w+)'/g)].map(x => x[1])); assert(nomi.length > 20);
+  for (const n of nomi) assert(T.FOTO_SCENE[n]?.startsWith('data:image/webp') && T.POSTI_SCENE[n]?.length === 4, n);
+  for (const [n, p] of Object.entries(T.PANORAMI)) {
+    assert(T.FOTO_SCENE['pan_' + n], n); for (const [x, y] of Object.values(p.punti)) assert(x > 0 && x < 1200 && y > 0 && y < p.alto, n);
+    for (const r of [0, 6, -10]) { const v = T.dentroPanorama(p, { x: 0, y: 0, z: 1100, r }), a = Math.abs(r) * Math.PI / 180, w = v.z * (Math.cos(a) + Math.sin(a) / 1.5) / 2, h = v.z * (Math.sin(a) + Math.cos(a) / 1.5) / 2; assert(v.x - w > -1 && v.x + w < 1201 && v.y - h > -1 && v.y + h < p.alto + 1, `${n} esce dalla foto a ${r}°`); }
+  }
+});
+for (const [k, e] of Object.entries(T.ESERCIZI)) if (e.tipo === 'quadro') test(`${k}: l’inquadratura di partenza sta dentro la foto`, () => { const v = T.dentroPanorama(T.PANORAMI[e.pan], e.inizio); for (const n of 'xyz') assert(Math.abs(v[n] - e.inizio[n]) < 1, `${n}: ${e.inizio[n]} diventa ${v[n]}`); });
 test('home: le foto di apertura e delle uscite esistono', () => {
-  const app = leggi('app.js'), apertura = eval(app.match(/v = (\[[^\]]+\])\.filter/)[1]); assert(apertura.length > 5);
-  for (const id of apertura) assert(T.FOTO.find(f => f.id === id), id);
+  const app = leggi('app.js'), apertura = [...app.match(/const APERTURE = \[[\s\S]*?\];/)[0].matchAll(/id: '(\w+)'/g)].map(m => 'apertura/' + m[1]); assert(apertura.length >= 5);
   for (const f of [...apertura, ...T.USCITE.map(u => u.cop)]) assert(fs.existsSync(path.join(__dirname, '../foto', f + '.jpg')), f);
 });

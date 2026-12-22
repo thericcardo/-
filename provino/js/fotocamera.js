@@ -1,5 +1,8 @@
 // Fotocamera simulata. Tutto è in stop interi, quindi le equivalenze tornano esatte.
 const W = 600, H = 400, PX_MM = W / 36;
+// Le misure sono in pixel su 600x400; l'immagine esce a RIS volte tanto. Mentre si trascina una leva scende a 1.
+let RIS = 1.5, RW = 900, RH = 600;
+const risoluzione = r => { RIS = r; RW = W * r; RH = H * r; };
 const DIAFRAMMI = ['f/1.4','f/2','f/2.8','f/4','f/5.6','f/8','f/11','f/16','f/22'];
 const TEMPI = ['1 s','1/2','1/4','1/8','1/15','1/30','1/60','1/125','1/250','1/500','1/1000','1/2000','1/4000'];
 const ISO = ['100','200','400','800','1600','3200','6400','12800'];
@@ -44,9 +47,9 @@ const SRGB = new Uint8ClampedArray(4097).map((_, i) => { i /= 4096; return 255 *
 function casuale(seme) { return () => { seme = seme * 16807 % 2147483647; return seme / 2147483647; }; }
 
 function lineare(disegna) {
-  const c = document.createElement('canvas'); c.width = W; c.height = H;
-  const x = c.getContext('2d', { willReadFrequently: true }); disegna(x);
-  const d = x.getImageData(0, 0, W, H).data, o = new Float32Array(d.length);
+  const c = document.createElement('canvas'); c.width = RW; c.height = RH;
+  const x = c.getContext('2d', { willReadFrequently: true }); x.scale(RIS, RIS); disegna(x);
+  const d = x.getImageData(0, 0, RW, RH).data, o = new Float32Array(d.length);
   for (let i = 0; i < d.length; i += 4) {
     const a = d[i + 3] / 255;
     o[i] = LIN[d[i]] * a; o[i + 1] = LIN[d[i + 1]] * a; o[i + 2] = LIN[d[i + 2]] * a; o[i + 3] = a;
@@ -57,8 +60,8 @@ function lineare(disegna) {
 // Media mobile lungo un asse: una passata è la scia del movimento, tre sono la sfocatura.
 function media(src, larg, oriz) {
   const r = Math.round((larg - 1) / 2); if (r < 1) return src;
-  const out = new Float32Array(src.length), n = oriz ? W : H, m = oriz ? H : W;
-  const passo = oriz ? 4 : W * 4, riga = oriz ? W * 4 : 4, k = 1 / (2 * r + 1);
+  const out = new Float32Array(src.length), n = oriz ? RW : RH, m = oriz ? RH : RW;
+  const passo = oriz ? 4 : RW * 4, riga = oriz ? RW * 4 : 4, k = 1 / (2 * r + 1);
   for (let j = 0; j < m; j++) for (let c = 0; c < 4; c++) {
     const b = j * riga + c; let s = 0;
     for (let i = -r; i <= r; i++) s += src[b + limita(i, 0, n - 1) * passo];
@@ -82,38 +85,48 @@ function sfoca(src, diam) {
 const cacheLivelli = new WeakMap();
 // Con una focale più lunga si ridisegna la scena ingrandita attorno al suo centro d'interesse.
 function livello(l, k = 1, [cx, cy] = [W / 2, H / 2]) {
-  const c = cacheLivelli.get(l.disegna); if (c?.k === k) return c.dati;
+  const c = cacheLivelli.get(l.disegna); if (c?.k === k && c.ris === RIS) return c.dati;
   const dati = lineare(x => { x.translate(cx * (1 - k), cy * (1 - k)); x.scale(k, k); l.disegna(x); });
-  cacheLivelli.set(l.disegna, { k, dati }); return dati;
+  cacheLivelli.set(l.disegna, { k, ris: RIS, dati }); return dati;
 }
 function scatta(canvas, sc, s, opz = {}) {
-  const m = { ...misura(sc, s), ...(opz.ottico && { stop: 0, coc: () => 0 }) }, { k = 1, centro = [W / 2, H / 2] } = regolata(sc, s), tot = new Float32Array(W * H * 4);
+  risoluzione(opz.veloce ? 1 : 1.5);
+  const m = { ...misura(sc, s), ...(opz.ottico && { stop: 0, coc: () => 0 }) }, { k = 1, centro = [W / 2, H / 2] } = regolata(sc, s), tot = new Float32Array(RW * RH * 4);
   sc.livelli.forEach(l => {
-    let p = sfoca(livello(l, k, centro), m.coc(l.dist));
+    let p = sfoca(livello(l, k, centro), m.coc(l.dist) * RIS);
     if (!opz.mirino) {
       const v = l.mobile ? m.soggetto : m.sciaSfondo;
-      if (v > 1.5) p = media(p, Math.min(v, 380), sc.asse !== 'y');
-      if (m.mosso > 1.8) { const q = Math.min(m.mosso, 60); p = media(media(p, q, true), q * .6, false); }
+      if (v > 1.5) p = media(p, Math.min(v, 380) * RIS, sc.asse !== 'y');
+      if (m.mosso > 1.8) { const q = Math.min(m.mosso, 60) * RIS; p = media(media(p, q, true), q * .6, false); }
     }
     for (let k = 0; k < tot.length; k += 4) {
       const a = 1 - p[k + 3];
       tot[k] = p[k] + tot[k] * a; tot[k + 1] = p[k + 1] + tot[k + 1] * a; tot[k + 2] = p[k + 2] + tot[k + 2] * a;
     }
-    if (l.luci) { // punti luce: fuori fuoco diventano dischi
-      const R = Math.max(2, m.coc(l.dist) / 2);
+    if (l.luci && (opz.mirino || m.mosso < Math.max(3, m.coc(l.dist)))) { // punti luce: fuori fuoco diventano dischi
+      const R = Math.max(2, m.coc(l.dist) / 2) * RIS;
       for (const [x0, y0, r, g, b, e] of l.luci) {
-        const lx = centro[0] + (x0 - centro[0]) * k, ly = centro[1] + (y0 - centro[1]) * k;
-        const q = e * 14 / (R * R + 6);
-        for (let y = Math.max(0, Math.floor(ly - R)); y <= Math.min(H - 1, ly + R); y++)
-          for (let x = Math.max(0, Math.floor(lx - R)); x <= Math.min(W - 1, lx + R); x++) {
+        const lx = (centro[0] + (x0 - centro[0]) * k) * RIS, ly = (centro[1] + (y0 - centro[1]) * k) * RIS;
+        const q = e * 14 / ((R / RIS) ** 2 + 6);
+        for (let y = Math.max(0, Math.floor(ly - R)); y <= Math.min(RH - 1, ly + R); y++)
+          for (let x = Math.max(0, Math.floor(lx - R)); x <= Math.min(RW - 1, lx + R); x++) {
             const u = limita(R - Math.hypot(x - lx, y - ly) + .5, 0, 1); if (!u) continue;
-            const k = (y * W + x) * 4; tot[k] += r * q * u; tot[k + 1] += g * q * u; tot[k + 2] += b * q * u;
+            const k = (y * RW + x) * 4; tot[k] += r * q * u; tot[k + 1] += g * q * u; tot[k + 2] += b * q * u;
           }
+      }
+    }
+    if (l.scie && !opz.mirino && m.soggetto > 4) { // fari e fanali: più lungo è il tempo, più lunga e tenue è la striscia
+      const v = Math.min(m.soggetto, 1300) * RIS, q = 60 / (m.soggetto + 60) + .35;
+      for (const [x0, y0, r, g, b, e] of l.scie) for (let dy = -3; dy <= 3; dy += 1 / RIS) {
+        const y = Math.round((y0 + dy) * RIS), forza = e * q * Math.exp(-dy * dy / 2.2);
+        for (let x = Math.max(0, Math.round(x0 * RIS - v / 2)); x < Math.min(RW, x0 * RIS + v / 2); x++) {
+          const k = (y * RW + x) * 4, u = Math.min(1, (v / 2 - Math.abs(x - x0 * RIS)) / 30) * forza; tot[k] += r * u; tot[k + 1] += g * u; tot[k + 2] += b * u;
+        }
       }
     }
   });
   const g = 2 ** m.stop, rumore = opz.mirino ? 0 : .0045 * 2 ** (s.iso / 2), rnd = casuale(77);
-  const img = new ImageData(W, H), o = img.data, isto = new Array(64).fill(0);
+  const img = new ImageData(RW, RH), o = img.data, isto = new Array(64).fill(0);
   for (let k = 0; k < tot.length; k += 4) {
     const n0 = rumore ? (rnd() + rnd() - 1) * rumore : 0; let lum = 0;
     for (let c = 0; c < 3; c++) {
@@ -123,6 +136,6 @@ function scatta(canvas, sc, s, opz = {}) {
     }
     o[k + 3] = 255; isto[Math.min(63, lum >> 2)]++;
   }
-  canvas.width = W; canvas.height = H; canvas.getContext('2d').putImageData(img, 0, 0);
+  canvas.width = RW; canvas.height = RH; canvas.getContext('2d').putImageData(img, 0, 0);
   return { ...m, isto };
 }

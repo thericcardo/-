@@ -1,5 +1,5 @@
 // Testa in gesso illuminata davvero: superficie matematica (SDF) con ombre calcolate.
-const GN = 280, GL = 420; let gesso;
+const GN = 400, GL = 600; let gesso;
 function testa(x, y, z) {
   const ax = Math.abs(x);
   const ell = (cx, cy, cz, a, b, c) => { const u = (ax - cx) / a, v = (y - cy) / b, w = (z - cz) / c, k = Math.sqrt(u * u + v * v + w * w); return (k - 1) * Math.min(a, b, c); };
@@ -49,10 +49,16 @@ function illumina(canvas, l, passo = 1) {
       }
       const bordo = L[2] < 0 ? (1 - c) ** 5 * -L[2] * .9 : 0;
       v = .022 + .012 * l.dim * (b * .5 + .5) + .8 * dif * om + bordo;
-    } else v = .035 + (l.az > 120 || l.az < -120 ? .05 : .02);
+    } else { const X = p % LW / LW - .5, Y = (p / LW | 0) / LH - .45; v = (l.az > 120 || l.az < -120 ? .05 : .085) * (1.15 - 2.2 * (X * X + Y * Y)); }
     const s = i => SRGB[limita(v * i, 0, 1) * 4096 | 0], q = p * 4;
-    const t = gesso[o] ? [1, .95, .86] : [1.5, .75, .5];
+    const t = gesso[o] ? [1, .97, .92] : [1, .99, 1];
     D[q] = s(t[0]); D[q + 1] = s(t[1]); D[q + 2] = s(t[2]); D[q + 3] = 255;
+  }
+  // Il contorno si ammorbidisce mediando i pixel a cavallo tra gesso e fondo.
+  const S = D.slice(), dentro = p => gesso[((p / LW | 0) * GL + p % LW) * passo * 7];
+  for (let r = 1; r < LH - 1; r++) for (let c = 1; c < LW - 1; c++) {
+    const p = r * LW + c, u = dentro(p); if (u === dentro(p - 1) && u === dentro(p + 1) && u === dentro(p - LW) && u === dentro(p + LW)) continue;
+    for (let i = 0; i < 3; i++) D[p * 4 + i] = (S[p * 4 + i] * 2 + S[p * 4 - 4 + i] + S[p * 4 + 4 + i] + S[(p - LW) * 4 + i] + S[(p + LW) * 4 + i]) / 6;
   }
   g.putImageData(img, 0, 0);
 }

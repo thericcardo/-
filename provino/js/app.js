@@ -27,36 +27,40 @@ const bottoneSuono = () => `<button class="btn piano" data-fa="suono" aria-press
 
 const SI = '<svg viewBox="0 0 20 20" role="img" aria-label="Riuscito"><path d="M3 11l5 5L17 4" fill="none" stroke="currentColor" stroke-width="3.5"/></svg>';
 const NO = '<svg viewBox="0 0 20 20" role="img" aria-label="Da sistemare"><path d="M4 4l12 12M16 4L4 16" fill="none" stroke="currentColor" stroke-width="3.5"/></svg>';
-const COPERTINE = { t1: 'bici', t2: 'cascata', d1: 'ritratto', d2: 'monti', e1: 'bici', e2: 'palco', c1: 'costa', c2: 'molo', l1: 'gesso', l2: 'gesso' };
+const COPERTINE = { t1: 'bici', t2: 'cascata', d1: 'ritratto', d2: 'monti', e1: 'notte', e2: 'palco', c1: 'faro', c2: 'barca', l1: 'gesso', l2: 'gesso' };
 function copertina(cv, id) {
   const n = COPERTINE[id];
   if (COPERTINE_GRADE[id]) { const im = new Image(); im.onload = () => { cv.width = 360; cv.height = 240; const z = Math.max(360 / im.naturalWidth, 240 / im.naturalHeight), w = im.naturalWidth * z, h = im.naturalHeight * z; cv.getContext('2d').drawImage(im, (360 - w) / 2, (240 - h) / 2, w, h); }; im.src = `foto/${COPERTINE_GRADE[id]}.jpg`; return; }
-  if (n === 'gesso') return illumina(cv, id === 'l1' ? { az: 50, el: 38, dim: 1 } : { az: -45, el: 30, dim: 4 });
+  if (n === 'gesso') return illumina(cv, id === 'l1' ? { az: 90, el: 10, dim: 1 } : { az: -45, el: 30, dim: 4 });
   const sc = SCENE[n] || SCENE[USCITE.find(u => u.id === id)?.scena || id];
-  if (PANORAMI[n]) return inquadra(cv, PANORAMI[n], n === 'costa' ? { x: 640, y: 390, z: 900, r: 0 } : { x: 600, y: 440, z: 900, r: 0 });
-  cv.width = W; cv.height = H; const x = cv.getContext('2d'); sc.livelli.forEach(l => l.disegna(x));
+  if (PANORAMI[n]) return inquadra(cv, n, PANORAMI[n].vista);
+  cv.width = 900; cv.height = 600; const x = cv.getContext('2d'); x.scale(1.5, 1.5); sc.livelli.forEach(l => l.disegna(x));
 }
 
 const ordine = () => { const k = (dati.partenza || 0) * 3; return [...LEZIONI.slice(k), ...LEZIONI.slice(0, k)]; };
 const prossima = () => ordine().find(l => !dati.fatte[l.id]);
 function mostra(html, fuoco) { vista.innerHTML = html; scrollTo(0, 0); $(fuoco)?.focus({ preventScroll: true }); }
 
-// Una fotografia al giorno in apertura, mai una della sfida di oggi: mostrerebbe la versione buona.
-function fotoApertura() {
-  const oggi = giorno(0), dentroOggi = new Set(sfidaOcchio(oggi).map(e => e.id)), v = ['strisce', 'ombre', 'tram', 'ombrello', 'arco', 'terrazza', 'maggiolino'].filter(id => !dentroOggi.has(id));
-  return FOTO.find(f => f.id === v[numeroGiorno(oggi) % v.length]);
-}
+// Una fotografia al giorno in apertura. Stanno a parte: non compaiono né nelle letture né nella sfida.
+const APERTURE = [
+  { id: 'garzetta', nome: 'Una garzetta col pesce nel becco', credito: 'Glenn Benson, NASA, 2019', punto: '50% 12%' },
+  { id: 'eclissi', nome: 'Eclissi parziale all’alba', credito: 'Aubrey Gemignani, NASA, 2021', punto: '50% 60%' },
+  { id: 'falco', nome: 'Falco pescatore', credito: 'Glenn Benson, NASA, 2019', punto: '50% 38%' },
+  { id: 'superluna', nome: 'La superluna dietro una gru', credito: 'Bill Ingalls, NASA, 2017', punto: '50% 18%' },
+  { id: 'ponte', nome: 'Luna piena sul ponte', credito: 'Bill Ingalls, NASA, 2025', punto: '50% 15%' }];
+const fotoApertura = () => APERTURE[numeroGiorno(giorno(0)) % APERTURE.length];
 function casa() {
   turno = null; uscite.lascia(); const n = prossima(), nuovo = dati.partenza === null;
   const serie = dati.ultimo === giorno(0) || dati.ultimo === giorno(1) ? dati.serie : 0;
   const f = fotoApertura();
-  mostra(`<div class="home"><section class="apertura"><figure><img src="foto/${f.id}.jpg" alt="${f.nome}"></figure>
-  <div class="lato"><h1 tabindex="-1">Provino</h1>
+  mostra(`<div class="home"><section class="apertura"><figure><img src="foto/apertura/${f.id}.jpg" alt="${f.nome}" style="object-position:${f.punto}"></figure>
+  <div class="lato"><div class="marca"><h1 tabindex="-1">Provino</h1>
+  <p class="credito">${f.nome}. ${f.credito}</p></div>
   ${nuovo ? '' : `<div class="conti"><p><b>${serie}</b>${serie === 1 ? 'giorno' : 'giorni'} di fila</p><p><b>${dati.punti}</b>punti</p><p><b>${Object.keys(dati.fatte).length}/${LEZIONI.length}</b>lezioni</p></div>`}
-  <p class="dice">${nuovo ? 'Un tutorial ti spiega l’errore. Qui lo commetti, poi capisci perché.' : n ? n.missione ? `Ti aspetta una missione con una foto vera: ${n.nome.split(': ').pop()}.` : `La prossima lezione: ${n.nome.replace(/^./, l => l.toLowerCase())}.` : 'Rullino finito. Ora riempi fuori il prossimo.'}</p>
+  <div class="invito"><p class="dice">${nuovo ? 'Un tutorial ti spiega l’errore. Qui lo commetti, poi capisci perché.' : n ? n.missione ? `Ti aspetta una missione con una foto vera: ${n.nome.split(': ').pop()}.` : `La prossima lezione: ${n.nome.replace(/^./, l => l.toLowerCase())}.` : 'Rullino finito. Ora riempi fuori il prossimo.'}</p>
   <div class="bottoni">${nuovo ? '<button class="btn rosso" data-fa="ingresso">Trova il mio livello</button><button class="btn piano" data-fa="zero">Parto da zero</button>'
     : `${n ? `<button class="btn rosso" data-apri="${n.id}">Continua</button>` : ''}<button class="btn piano" data-fa="ripasso" ${dati.errori.length ? '' : 'disabled'}>${dati.errori.length ? `Ripassa ${dati.errori.length} ${dati.errori.length === 1 ? 'errore' : 'errori'}` : 'Nessun errore da ripassare'}</button>`}</div>
-  <p class="nota">${nuovo ? 'Per il livello bastano cinque scatti. ' : ''}I progressi restano in questo browser.<br>Foto: ${f.nome}. ${f.credito}</p></div></section>
+  <p class="nota">${nuovo ? 'Per il livello bastano cinque scatti. ' : ''}I progressi restano in questo browser.</p></div></div></section>
   ${riquadroOcchio()}<section class="sezione incarichi"><div class="testo"><h2>Incarichi</h2><p>Cinque clienti, tre pose ciascuno. Ogni giro è diverso.</p>
   <div class="bottoni"><button class="btn" data-inc="0">${dati.delGiorno?.data === giorno(0) ? `Oggi: ${dati.delGiorno.punti} su 150. Rigioca` : 'Giro del giorno, uguale per tutti'}</button></div></div>
   <div class="gradi">${[1, 2, 3].map(l => `<button data-inc="${l}"><b>${LIVELLI[l].nome}</b><span>${LIVELLI[l].frase}</span><span>${dati.record[l] ? `Record ${dati.record[l]} su 150` : 'Mai giocato'}</span></button>`).join('')}</div></section>
@@ -67,7 +71,7 @@ function casa() {
     <span class="nome">${l.nome}</span><span class="voto">${f ? l.missione || l.laboratorio ? 'Foto tua' : ['', 'Riuscito', 'Buono', 'Perfetto'][f.stelle] : l.laboratorio ? 'Prova libera' : l.missione ? 'Con foto vera' : 'Da sviluppare'}</span>${qui ? '<svg class="matita" viewBox="0 0 300 210"><path d="M170 14C60 2 8 50 12 112c4 66 80 90 160 86 78-4 122-42 116-100C282 34 200 4 120 22"/></svg>' : ''}</button>`;
   }).join('')}</div></section>`).join('')}</div></div>`);
   disegnaAnteprima(); const c = [...vista.querySelectorAll('[data-cop]')];
-  (function uno() { const k = c.shift(); if (k?.isConnected) { copertina(k, k.dataset.cop); setTimeout(uno); } })();
+  scene.then(function uno() { const k = c.shift(); if (k?.isConnected) { copertina(k, k.dataset.cop); setTimeout(uno); } });
 }
 
 // L'occhio: la sfida del giorno. Si gioca una volta sola; a metà si può uscire e riprendere.
@@ -191,7 +195,10 @@ const giri = {};
 const incarichiDi = g => giri[g.seme + ':' + g.liv] ||= giroIncarichi(g.seme, g.liv);
 const trova = k => turno.giro ? incarichiDi(turno.giro)[k] : ESERCIZI[k];
 
+// La home compare subito; le foto delle scene arrivano dopo e gli esercizi le aspettano.
+let scenePronte = false; const scene = caricaScene().then(() => { scenePronte = true; });
 function esercizio() {
+  if (!scenePronte) { const t = turno; return scene.then(() => { if (turno === t) esercizio(); }); }
   if (turno.i >= turno.coda.length) return fine();
   const k = turno.coda[turno.i], e = trova(k);
   mostra(`<div class="gioco">${testata(turno.i, turno.coda.length)}<div class="corpo"><h2 tabindex="-1">${e.testo}</h2>${e.nota ? `<p class="spiega">${e.nota}</p>` : ''}<div id="area"></div></div><div id="esito" aria-live="polite"></div></div>`, 'h2');
@@ -261,20 +268,21 @@ function pratica(k, e) {
     if (tipo === 'scatto') s = automatico(sc, s, e.modo);
     for (const [n, , , , , f] of leve) { $('#v-' + n).textContent = f(s[n]); const r = $('#l-' + n); if (r) { r.value = s[n]; r.setAttribute('aria-valuetext', f(s[n])); } }
     if (tipo === 'scatto') {
-      const m = scatta(cv, sc, s, { mirino: !finale, ottico: !finale && liv > 1 }), cieco = !finale && liv > 1; $('.isto').hidden = cieco; if (!cieco) $('.isto').innerHTML = barre(m.isto);
+      const m = scatta(cv, sc, s, { mirino: !finale, veloce: !finale && veloce, ottico: !finale && liv > 1 }), cieco = !finale && liv > 1; $('.isto').hidden = cieco; if (!cieco) $('.isto').innerHTML = barre(m.isto);
       $('.espo').hidden = liv === 3 && !finale;
       $('.espo i').style.left = 50 + limita(m.stop, -3, 3) * 16.6 + '%'; $('#stop').textContent = m.stop ? `${m.stop > 0 ? '+' : '−'}${Math.abs(m.stop)} stop` : 'Corretta';
     }
-    if (tipo === 'quadro') inquadra(cv, PANORAMI[e.pan], s);
-    if (tipo === 'luce') { illumina(cv, s, veloce ? 2 : 1); if (veloce) rifinisci = setTimeout(() => disegna(false), 160); if ($('#lamp')) { const a = s.az * Math.PI / 180; $('#lamp').setAttribute('cx', 65 + 38 * Math.sin(a)); $('#lamp').setAttribute('cy', 52 + 38 * Math.cos(a)); } }
+    if (tipo === 'quadro') inquadra(cv, e.pan, s);
+    if (veloce && tipo !== 'quadro') rifinisci = setTimeout(() => disegna(false), 160);
+    if (tipo === 'luce') { illumina(cv, s, veloce ? 2 : 1); if ($('#lamp')) { const a = s.az * Math.PI / 180; $('#lamp').setAttribute('cx', 65 + 38 * Math.sin(a)); $('#lamp').setAttribute('cy', 52 + 38 * Math.cos(a)); } }
     $('.stato').textContent = (finale ? 'Foto scattata' : liv > 1 && tipo === 'scatto' ? 'Mirino ottico' : 'Mirino') + (e.pose ? `, pose rimaste: ${e.pose - falliti}` : '');
   }
   const cambia = nuovo => {
-    if (!vivo || espone) return; s = { ...s, ...nuovo }; $('#esito').innerHTML = '';
+    if (!vivo || espone) return; s = { ...s, ...nuovo }; if (tipo === 'quadro') s = dentroPanorama(PANORAMI[e.pan], s); $('#esito').innerHTML = '';
     if (!attesa) attesa = requestAnimationFrame(() => { attesa = 0; disegna(false, true); });
   };
   const muovi = (dx, dy) => {
-    if (tipo === 'quadro') { const a = -s.r * Math.PI / 180, q = s.z; cambia({ x: limita(s.x - (dx * Math.cos(a) - dy * Math.sin(a)) * q, 100, 1100), y: limita(s.y - (dx * Math.sin(a) + dy * Math.cos(a)) * q, 100, 700) }); }
+    if (tipo === 'quadro') { const a = -s.r * Math.PI / 180, q = s.z; cambia({ x: s.x - (dx * Math.cos(a) - dy * Math.sin(a)) * q, y: s.y - (dx * Math.sin(a) + dy * Math.cos(a)) * q }); }
     else cambia({ az: limita(Math.round(s.az + dx * 220), -180, 180), el: limita(Math.round(s.el - dy * 160), -30, 80) });
   };
   $('.leve').oninput = ev => cambia({ [ev.target.id.slice(2)]: +ev.target.value });

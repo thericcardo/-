@@ -8,7 +8,8 @@ Gioco per imparare la fotografia sbagliando: si scatta con una fotocamera simula
 | File | Contenuto |
 |---|---|
 | `js/fotocamera.js` | esposizione, profondità di campo, mosso, rumore |
-| `js/scene.js` | scene disegnate in codice e inquadratura |
+| `js/scene.js` | scene del simulatore, fatte di livelli fotografici, e inquadratura |
+| `js/scene-posti.js`, `js/scene-foto.js` | posizione dei livelli e immagini (dentro il file, si caricano per ultime) |
 | `js/gesso.js` | testa in gesso con ombre calcolate |
 | `js/exif.js` | lettura dei dati di scatto dai JPEG |
 | `js/lezioni.js` | testi, obiettivi e soluzioni: qui si aggiungono gli esercizi |
@@ -44,7 +45,25 @@ Le foto sono 120: 60 usate solo qui (`js/occhio-foto.js`, `foto/occhio/`) e le 6
 
 ## Grafica
 
-Il fondo è un grigio neutro perché un colore intorno a una foto cambia come la si vede. Le fotografie sono l'unico colore; il rosso segna azioni principali, scelte ed errori. Carattere: Familjen Grotesk. Lezione da fare: negativo; fatta: a colori. La foto di apertura cambia ogni giorno e non è mai una di quelle della sfida del giorno.
+Il fondo è un grigio neutro perché un colore intorno a una foto cambia come la si vede. Le fotografie sono l'unico colore; il rosso segna azioni principali, scelte ed errori. Carattere: Familjen Grotesk. Lezione da fare: negativo; fatta: a colori. La foto di apertura cambia ogni giorno: sono cinque originali NASA in `foto/apertura/`, usati solo lì (Glenn Benson, Bill Ingalls, Aubrey Gemignani).
+
+## Le scene del simulatore
+
+Dieci scene sono fotomontaggi: soggetto e sfondo vengono da foto diverse e stanno su livelli separati, perché sfocatura e movimento vanno calcolati alla loro distanza. Faro, barca e ponte sono invece foto intere. I dettagli ingranditi sono passati da un programma di super-risoluzione. Marchi sulle insegne sfocati, nessun volto riconoscibile.
+
+Fonti, tutte Skitterphoto CC0 salvo indicazione (`skitterphoto.com/photos/<numero>`):
+
+- auto: 11490 Rudy van der Veen; case: 7194 Peter Heeling
+- figura di spalle: `foto/telefono.jpg`; città: 12540 Peter Heeling
+- montagna: 11503 Rudy van der Veen; fiori: 12622 Kreta Grekland
+- cascata: 11427 Rudy van der Veen
+- alba con eclissi: NASA NHQ202106100006, Aubrey Gemignani; figura con la tavola: 13051 Peter Heeling
+- via di notte: 9475, auto: 4459, Peter Heeling
+- falco: NASA KSC-20190925-PH-GEB01_0006, Glenn Benson; bosco: 11457 Peter Heeling
+- bombo e campanula: 12725 Peter Heeling; prato: 11839 JanetCraft
+- torta: 11876 Matt Miller; sala: 9373 Peter Heeling
+- skater: 1409, canestro: 2950, Peter Heeling
+- faro: 10526 Inspired Images; barca: 6792 The Other Kev; ponte: 6162 Peter Heeling
 
 ## Sfida un amico
 
