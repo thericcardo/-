@@ -51,7 +51,7 @@ function illumina(canvas, l, passo = 1) {
       v = .022 + .012 * l.dim * (b * .5 + .5) + .8 * dif * om + bordo;
     } else { const X = p % LW / LW - .5, Y = (p / LW | 0) / LH - .45; v = (l.az > 120 || l.az < -120 ? .05 : .085) * (1.15 - 2.2 * (X * X + Y * Y)); }
     const s = i => SRGB[limita(v * i, 0, 1) * 4096 | 0], q = p * 4;
-    const t = gesso[o] ? [1, .97, .92] : [1, .99, 1];
+    const t = gesso[o] ? [1, .97, .92] : [1, .93, .86];
     D[q] = s(t[0]); D[q + 1] = s(t[1]); D[q + 2] = s(t[2]); D[q + 3] = 255;
   }
   // Il contorno si ammorbidisce mediando i pixel a cavallo tra gesso e fondo.

@@ -45,7 +45,7 @@ Le foto sono 120: 60 usate solo qui (`js/occhio-foto.js`, `foto/occhio/`) e le 6
 
 ## Grafica
 
-Il fondo è un grigio neutro perché un colore intorno a una foto cambia come la si vede. Le fotografie sono l'unico colore; il rosso segna azioni principali, scelte ed errori. Carattere: Familjen Grotesk. Lezione da fare: negativo; fatta: a colori. La foto di apertura cambia ogni giorno: sono cinque originali NASA in `foto/apertura/`, usati solo lì (Glenn Benson, Bill Ingalls, Aubrey Gemignani).
+Beige e marrone, angoli morbidi. Restano neutri solo i fondi a contatto con una foto da giudicare (stampe bianche della sfida, tavolo del color grading), perché un colore intorno a una foto cambia come la si vede. Cuoio per le azioni principali, mattone per gli errori. Carattere: Familjen Grotesk. Lezione da fare: negativo; fatta: a colori. La foto di apertura cambia ogni giorno: sono cinque originali NASA in `foto/apertura/`, usati solo lì (Glenn Benson, Bill Ingalls, Aubrey Gemignani).
 
 ## Le scene del simulatore
 
