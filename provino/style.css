@@ -23,6 +23,10 @@ canvas{display:block;width:100%}
 .apertura figure{position:relative;margin:clamp(10px,1.2vw,18px);border-radius:var(--rg);overflow:hidden;height:clamp(300px,62vh,820px);background:var(--nero)}.apertura img{border-radius:0;position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .apertura .lato{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1.15fr);gap:20px clamp(28px,5vw,80px);align-items:start;padding:clamp(18px,2vw,30px) var(--bordo) 0}
 .apertura h1{font-size:clamp(46px,6.2vw,96px);line-height:.86;letter-spacing:-.055em;margin-left:-.04em}.apertura .credito{margin-top:16px;font-size:15px;color:var(--testo2)}
+.nome-spiegato{margin-top:20px;max-width:430px}.nome-spiegato p{margin-top:14px;font-size:17px;line-height:1.42}
+.striscia{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;background:var(--nero);padding:9px;border-radius:14px}.striscia span{position:relative;aspect-ratio:3/2}.striscia span{overflow:hidden;border-radius:5px}.striscia .buona{overflow:visible}.striscia img{width:100%;height:100%;border-radius:5px;object-fit:cover;display:block;transform-origin:var(--p);transform:scale(var(--z,1))}
+.striscia .matita{inset:-24% -14% auto;width:128%}
+.testuale{border:0;background:none;padding:4px 0;min-height:28px;text-decoration:underline;text-underline-offset:3px;cursor:pointer;color:inherit}
 .invito{grid-column:3}.invito .nota{margin-top:12px}
 .dice{font-size:clamp(22px,2.3vw,33px);line-height:1.2;font-weight:500;letter-spacing:-.018em;text-wrap:balance}
 .conti{display:flex;gap:28px;font-size:15px;line-height:1.3;color:var(--testo2)}.conti b{display:block;font-size:30px;line-height:1.1;color:var(--nero);letter-spacing:-.02em}
@@ -155,7 +159,7 @@ input[type=file]{width:100%;padding:16px;background:#fdf8efb0;border-radius:var(
 
 @media(min-width:861px){.macchina{max-width:max(700px,calc((100vh - 380px)*1.5 + 362px))}}
 @media(max-width:860px){
-.apertura figure{height:min(74vw,46vh);margin:10px}.apertura .lato{grid-template-columns:minmax(0,1fr);gap:18px;padding:16px var(--bordo) 0}.apertura .credito{margin-top:10px}.invito{grid-column:1}.dice{font-size:24px}
+.apertura figure{height:min(74vw,46vh);margin:10px}.apertura .lato{grid-template-columns:minmax(0,1fr);gap:18px;padding:16px var(--bordo) 0}.apertura .credito{margin-top:10px}.invito{grid-column:1}.nome-spiegato{margin-top:14px;max-width:none}.nome-spiegato p{margin-top:10px;font-size:16px}.visto .striscia{display:none}.dice{font-size:24px}
 .sezione{grid-template-columns:minmax(0,1fr);gap:22px;padding-top:64px}.sezione .sette{grid-column:1}.testo .bottoni{max-width:none}.anteprima{gap:8px}
 .pellicola{gap:20px 12px}.pellicola,.pellicola.cinque,.pellicola.museo,.pellicola.otto{grid-template-columns:repeat(2,minmax(0,1fr))}.pellicola.cinquefoto{grid-template-columns:repeat(5,minmax(0,1fr))}.pellicola.dieci{grid-template-columns:repeat(3,minmax(0,1fr))}.cinquefoto{gap:6px}
 .gradi button{grid-template-columns:minmax(0,1fr) auto;gap:4px 16px;padding:16px 18px}.gradi span:nth-child(2){grid-column:1/-1;grid-row:2}

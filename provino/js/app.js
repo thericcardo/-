@@ -1,12 +1,12 @@
 {
 const vista = document.getElementById('vista'), $ = s => vista.querySelector(s), CHIAVE = 'provino-v1';
-const VUOTO = { punti: 0, serie: 0, ultimo: '', fatte: {}, errori: [], partenza: null, mezzo: '', record: {}, delGiorno: null, muto: false, uscite: {}, lette: {}, sez: {}, occhio: {}, difetti: {}, occhioOra: null, duelli: {}, nome: '' };
+const VUOTO = { punti: 0, serie: 0, ultimo: '', fatte: {}, errori: [], partenza: null, mezzo: '', record: {}, delGiorno: null, muto: false, uscite: {}, lette: {}, sez: {}, occhio: {}, difetti: {}, occhioOra: null, duelli: {}, nome: '', giorni: [], primo: '', daPrima: false };
 let dati = { ...VUOTO }, turno = null;
 try { dati = { ...VUOTO, ...JSON.parse(localStorage.getItem(CHIAVE) || '{}') }; } catch { /* senza salvataggio si gioca lo stesso */ }
 dati.errori = dati.errori.filter(k => ESERCIZI[k]); // via gli esercizi tolti da una versione all'altra
 const salva = () => { try { localStorage.setItem(CHIAVE, JSON.stringify(dati)); } catch { /* idem */ } };
 const giorno = d => new Date(Date.now() - d * 864e5).toLocaleDateString('sv');
-function giocato() { if (dati.ultimo !== giorno(0)) { dati.serie = dati.ultimo === giorno(1) ? dati.serie + 1 : 1; dati.ultimo = giorno(0); } }
+function giocato() { segnaGiorno(dati, giorno(0)); if (dati.ultimo !== giorno(0)) { dati.serie = dati.ultimo === giorno(1) ? dati.serie + 1 : 1; dati.ultimo = giorno(0); } }
 
 // L'otturatore si apre e si chiude dopo il tempo scelto: 1/15 e 1 s si distinguono a orecchio.
 let audio;
@@ -55,12 +55,14 @@ function casa() {
   const f = fotoApertura();
   mostra(`<div class="home"><section class="apertura"><figure><img src="foto/apertura/${f.id}.jpg" alt="${f.nome}" style="object-position:${f.punto}"></figure>
   <div class="lato"><div class="marca"><h1 tabindex="-1">Provino</h1>
+  <div class="nome-spiegato ${nuovo ? '' : 'visto'}"><div class="striscia" aria-hidden="true">${['0% 60%;--z:1.9', '100% 40%;--z:1.5', '50% 50%;--z:1', '12% 90%;--z:2.4', '60% 0%;--z:2'].map((v, i) => `<span${i === 2 ? ' class="buona"' : ''}><img src="foto/strisce.jpg" alt="" style="--p:${v}">${i === 2 ? '<svg class="matita" viewBox="0 0 300 210"><path d="M170 14C60 2 8 50 12 112c4 66 80 90 160 86 78-4 122-42 116-100C282 34 200 4 120 22"/></svg>' : ''}</span>`).join('')}</div>
+  <p>In fotografia il provino è il foglio con tutti gli scatti in miniatura: si guardano insieme e si segna quello buono. Qui impari a riconoscerlo.</p></div>
   <p class="credito">${f.nome}. ${f.credito}</p></div>
   ${nuovo ? '' : `<div class="conti"><p><b>${serie}</b>${serie === 1 ? 'giorno' : 'giorni'} di fila</p><p><b>${dati.punti}</b>punti</p><p><b>${Object.keys(dati.fatte).length}/${LEZIONI.length}</b>lezioni</p></div>`}
   <div class="invito"><p class="dice">${nuovo ? 'Un tutorial ti spiega l’errore. Qui lo commetti, poi capisci perché.' : n ? n.missione ? `Ti aspetta una missione con una foto vera: ${n.nome.split(': ').pop()}.` : `La prossima lezione: ${n.nome.replace(/^./, l => l.toLowerCase())}.` : 'Rullino finito. Ora riempi fuori il prossimo.'}</p>
   <div class="bottoni">${nuovo ? '<button class="btn rosso" data-fa="ingresso">Trova il mio livello</button><button class="btn piano" data-fa="zero">Parto da zero</button>'
     : `${n ? `<button class="btn rosso" data-apri="${n.id}">Continua</button>` : ''}<button class="btn piano" data-fa="ripasso" ${dati.errori.length ? '' : 'disabled'}>${dati.errori.length ? `Ripassa ${dati.errori.length} ${dati.errori.length === 1 ? 'errore' : 'errori'}` : 'Nessun errore da ripassare'}</button>`}</div>
-  <p class="nota">${nuovo ? 'Per il livello bastano cinque scatti. ' : ''}I progressi restano in questo browser.</p></div></div></section>
+  <p class="nota">${nuovo ? 'Per il livello bastano cinque scatti. ' : ''}I progressi restano in questo browser.${dati.primo ? ' <button class="testuale" id="copia">Copia i miei giorni di gioco</button>' : ''}</p></div></div></section>
   ${riquadroOcchio()}<section class="sezione incarichi"><div class="testo"><h2>Incarichi</h2><p>Cinque clienti, tre pose ciascuno. Ogni giro è diverso.</p>
   <div class="bottoni"><button class="btn" data-inc="0">${dati.delGiorno?.data === giorno(0) ? `Oggi: ${dati.delGiorno.punti} su 150. Rigioca` : 'Giro del giorno, uguale per tutti'}</button></div></div>
   <div class="gradi">${[1, 2, 3].map(l => `<button data-inc="${l}"><b>${LIVELLI[l].nome}</b><span>${LIVELLI[l].frase}</span><span>${dati.record[l] ? `Record ${dati.record[l]} su 150` : 'Mai giocato'}</span></button>`).join('')}</div></section>
@@ -70,6 +72,7 @@ function casa() {
     return `<button class="foto ${f ? '' : 'neg'}" data-apri="${l.id}"><span class="imm">${f?.foto ? `<img src="${f.foto}" alt="">` : l.missione || l.laboratorio ? '<span class="vuota"><svg viewBox="0 0 60 44" fill="none" stroke="#fff" stroke-width="4"><path d="M3 11h13l5-8h18l5 8h13v30H3z"/><circle cx="30" cy="25" r="9"/></svg></span>' : `<canvas data-cop="${l.id}"></canvas>`}</span>
     <span class="nome">${l.nome}</span><span class="voto">${f ? l.missione || l.laboratorio ? 'Foto tua' : ['', 'Riuscito', 'Buono', 'Perfetto'][f.stelle] : l.laboratorio ? 'Prova libera' : l.missione ? 'Con foto vera' : 'Da sviluppare'}</span>${qui ? '<svg class="matita" viewBox="0 0 300 210"><path d="M170 14C60 2 8 50 12 112c4 66 80 90 160 86 78-4 122-42 116-100C282 34 200 4 120 22"/></svg>' : ''}</button>`;
   }).join('')}</div></section>`).join('')}</div></div>`);
+  if (dati.primo) copia(testoGiorni(dati, giorno(0)));
   disegnaAnteprima(); const c = [...vista.querySelectorAll('[data-cop]')];
   scene.then(function uno() { const k = c.shift(); if (k?.isConnected) { copertina(k, k.dataset.cop); setTimeout(uno); } });
 }

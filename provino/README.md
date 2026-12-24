@@ -16,6 +16,7 @@ Gioco per imparare la fotografia sbagliando: si scatta con una fotocamera simula
 | `js/incarichi.js` | incarichi generati, tre livelli, giro del giorno |
 | `js/leggere.js` | 60 foto vere divise in 5 temi: esercizi, analisi, crediti |
 | `js/occhio-foto.js` | le 60 foto usate solo nella sfida: titolo, autore, pagina d'origine, soggetto |
+| `js/ritorno.js` | segna i giorni giocati e dice se si è tornati il giorno dopo |
 | `js/duello.js` | sfida fra amici: codici, confronto, schermate |
 | `js/grading.js` | color grading: curve, ricette, esercizi, laboratorio |
 | `js/occhio.js` | la sfida del giorno: rovina apposta due versioni su tre, con difetti noti |
@@ -64,6 +65,10 @@ Fonti, tutte Skitterphoto CC0 salvo indicazione (`skitterphoto.com/photos/<numer
 - torta: 11876 Matt Miller; sala: 9373 Peter Heeling
 - skater: 1409, canestro: 2950, Peter Heeling
 - faro: 10526 Inspired Images; barca: 6792 The Other Kev; ponte: 6162 Peter Heeling
+
+## Quanti tornano il giorno dopo
+
+Il gioco segna sul dispositivo i giorni in cui si finisce almeno un'attività. Non invia nulla: chi gioca può copiare i propri giorni dalla home e mandarli a chi raccoglie i dati. Percentuale = "sì" diviso "sì" più "no"; chi giocava già prima di questa misura e chi è al primo giorno non contano. Per un conteggio automatico serve un sito proprio con un servizio di statistiche.
 
 ## Sfida un amico
 

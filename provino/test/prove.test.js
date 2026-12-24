@@ -1,8 +1,8 @@
 // node --test provino/test
 const { test } = require('node:test'), assert = require('node:assert'), fs = require('fs'), vm = require('vm'), path = require('path');
 const leggi = f => fs.readFileSync(path.join(__dirname, '../js', f), 'utf8');
-const T = vm.runInNewContext(['fotocamera.js', 'scene-posti.js', 'scene-foto.js', 'scene.js', 'gesso.js', 'exif.js', 'lezioni.js', 'grading.js', 'incarichi.js', 'uscite.js', 'leggere.js', 'occhio-foto.js', 'occhio.js', 'duello.js'].map(leggi).join('\n') +
-  ';({FOTO_SCENE,POSTI_SCENE,PANORAMI,dentroPanorama,ESERCIZI,INGRESSO,SCENE,scenaDi,errore,risolvi,controlla,leggiExif,LEZIONI,giroIncarichi,soluzioni,LIVELLI,USCITE,voto,analizza,diverse,recente,tecnica,leggiGiudizio,punteggio,premio,CRITERI,FOTO,SEZIONI,dentro,leggiRitaglio,richiestaSezione,richiesta,sfidaOcchio,difettiDi,DIFETTI,INDIZI,ESCLUSI,simili,puntiOcchio,andamento,puntoDebole,sfidaDuello,scriviCodice,leggiCodice,apriCodice,verdetto,pulisciNome,finita,VERSIONE,FOTO_OCCHIO,fotoOcchio,curva,tabella,sviluppaPixel,somma,NEUTRA,VOCI,RICETTE,UNITA})', { Math, Date, TextEncoder, TextDecoder });
+const T = vm.runInNewContext(['fotocamera.js', 'scene-posti.js', 'scene-foto.js', 'scene.js', 'gesso.js', 'exif.js', 'lezioni.js', 'grading.js', 'incarichi.js', 'uscite.js', 'leggere.js', 'occhio-foto.js', 'occhio.js', 'ritorno.js', 'duello.js'].map(leggi).join('\n') +
+  ';({segnaGiorno,tornatoDopo,testoGiorni,FOTO_SCENE,POSTI_SCENE,PANORAMI,dentroPanorama,ESERCIZI,INGRESSO,SCENE,scenaDi,errore,risolvi,controlla,leggiExif,LEZIONI,giroIncarichi,soluzioni,LIVELLI,USCITE,voto,analizza,diverse,recente,tecnica,leggiGiudizio,punteggio,premio,CRITERI,FOTO,SEZIONI,dentro,leggiRitaglio,richiestaSezione,richiesta,sfidaOcchio,difettiDi,DIFETTI,INDIZI,ESCLUSI,simili,puntiOcchio,andamento,puntoDebole,sfidaDuello,scriviCodice,leggiCodice,apriCodice,verdetto,pulisciNome,finita,VERSIONE,FOTO_OCCHIO,fotoOcchio,curva,tabella,sviluppaPixel,somma,NEUTRA,VOCI,RICETTE,UNITA})', { Math, Date, TextEncoder, TextDecoder });
 
 for (const [k, e] of Object.entries(T.ESERCIZI)) test(`${k} ${e.testo}`, () => {
   if (e.prove) {
@@ -218,6 +218,15 @@ test('scene: ogni livello ha la sua foto e il suo posto, e i punti stanno dentro
   }
 });
 for (const [k, e] of Object.entries(T.ESERCIZI)) if (e.tipo === 'quadro') test(`${k}: l’inquadratura di partenza sta dentro la foto`, () => { const v = T.dentroPanorama(T.PANORAMI[e.pan], e.inizio); for (const n of 'xyz') assert(Math.abs(v[n] - e.inizio[n]) < 1, `${n}: ${e.inizio[n]} diventa ${v[n]}`); });
+test('ritorno: conta chi rigioca proprio il giorno dopo, anche a cavallo di mese', () => {
+  const gioca = (...g) => { const d = { giorni: [], primo: '', daPrima: false, ultimo: '' }; for (const x of g) { T.segnaGiorno(d, x); d.ultimo = x; } return d; };
+  assert.equal(T.tornatoDopo(gioca('2026-12-31', '2027-01-01'), '2027-01-01'), 'sì');
+  assert.equal(T.tornatoDopo(gioca('2026-12-24'), '2026-12-24'), null); assert.equal(T.tornatoDopo(gioca('2026-12-24'), '2026-12-25'), null, 'la giornata è ancora aperta');
+  assert.equal(T.tornatoDopo(gioca('2026-12-24'), '2026-12-26'), 'no'); assert.equal(T.tornatoDopo(gioca('2026-12-24', '2026-12-26', '2026-12-27'), '2026-12-27'), 'no');
+  assert.equal(gioca('2026-12-24', '2026-12-24').giorni.length, 1);
+  const vecchio = { giorni: [], primo: '', daPrima: false, ultimo: '2026-12-20' }; T.segnaGiorno(vecchio, '2026-12-24'); T.segnaGiorno(vecchio, '2026-12-25'); assert.equal(T.tornatoDopo(vecchio, '2026-12-25'), null);
+  assert.match(T.testoGiorni(gioca('2026-12-24', '2026-12-25', '2026-12-30'), '2026-12-30'), /Primo giorno: 24\/12\/2026\nGiorno dopo: sì\nGiorni giocati: 3 su 7/);
+});
 test('home: le foto di apertura e delle uscite esistono', () => {
   const app = leggi('app.js'), apertura = [...app.match(/const APERTURE = \[[\s\S]*?\];/)[0].matchAll(/id: '(\w+)'/g)].map(m => 'apertura/' + m[1]); assert(apertura.length >= 5);
   for (const f of [...apertura, ...T.USCITE.map(u => u.cop)]) assert(fs.existsSync(path.join(__dirname, '../foto', f + '.jpg')), f);
